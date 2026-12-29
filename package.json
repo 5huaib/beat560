@@ -1,0 +1,23 @@
+{
+  "name": "beat560",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "tsc && node qa.mjs && node scenarios.mjs",
+    "build": "tsc && vite build",
+    "dev": "vite",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "@types/three": "^0.188.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "private": true
+}

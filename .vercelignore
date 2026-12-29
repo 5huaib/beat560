@@ -1,0 +1,9 @@
+node_modules
+dist
+*.jpg
+*.osm
+*.md
+*.mjs
+*.py
+*.zip
+.env*
