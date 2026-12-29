@@ -24,6 +24,7 @@ try {
   await p.mouse.move(600, 440, { steps: 6 });
   await p.mouse.up();
   await p.mouse.wheel(0, -100);
+  await p.evaluate(() => document.exitPointerLock());
   await click("reset");
   await shot("patrol");
   for (let i = 0; i < 20 && !(await p.locator("#mark").count()); i++) {

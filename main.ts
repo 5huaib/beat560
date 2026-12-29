@@ -1,5 +1,5 @@
 import * as T from "three";
-import { scene, camera, renderer, road } from "./world";
+import { preset,scene, camera, renderer, road } from "./world";
 import { update, traffic, type Rider } from "./traffic";
 import { rules, docs } from "./cases";
 import { audio, street, tone, volume, setVolume } from "./sound";
@@ -34,7 +34,20 @@ let seen = new Set<number>(),
   checked = false,
   ethics = "",
   receipt = "",
-  low = localStorage.beatLow === "1";
+  quality = Number(localStorage.quality ?? 2),
+  sensitivity = Number(localStorage.sensitivity ?? 0.0026),
+  invoice = "",
+  settled = false,
+  holds = 0;
+const levels = ["Low", "Medium", "High", "Ultra"];
+function lock() {
+  if (!document.pointerLockElement && canvas.requestPointerLock)
+    canvas.requestPointerLock()?.catch(() => {});
+}
+function unlock() {
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
 const btn = (id: string, s: string, cls = "", disabled = false) =>
   '<button data-id="' +
   id +
@@ -53,7 +66,10 @@ const settings = () =>
   '"> ' +
   btn("mute", volume ? "Mute" : "Unmute") +
   "</p>" +
-  btn("quality", "Graphics · " + (low ? "Reduced" : "High"));
+  btn("quality", "Graphics · " + levels[quality]) +
+  '<p>Look sensitivity <input id="sense" type="range" min=".0006" max=".006" step=".0001" value="' +
+  sensitivity +
+  '"></p>';
 const clock = () =>
   Math.floor(Math.ceil(left) / 60) +
   ":" +
@@ -69,6 +85,40 @@ const manual =
   "<details><summary>Simulation rules · fictional credits</summary>Check all seven records. Mark every visible and documented issue. Release clean riders, warn for PUC alone, otherwise issue a challan. Missing RC requires verification and referral. Confirmed RC mismatch requires a supervisor hold via Impound. Old notices never justify a hold. Report bribes.</details>";
 function draw() {
   let r = selected?.r;
+  if (paused || page !== "observe" || selected) unlock();
+  canvas.classList.toggle("aim", page === "observe" && !selected && !paused);
+  if (!paused && page === "inspect" && r && invoice) {
+    const amount = [...flags].reduce((v, i) => v + rules[i][1], 0),
+      due = r.pending * 120;
+    ui.innerHTML = modal(
+      invoice === "hold"
+        ? "<small>Supervisor authorization · simulation</small><h2>Seize vehicle?</h2><p>Verified registration mismatch. The vehicle will leave service and be recorded as held.</p>" +
+            btn("confirmHold", "Confirm seizure", "gold")
+        : "<small>SIM-C" +
+            (tickets + 1) +
+            " · Fictional credits</small><h2>Review fine</h2>" +
+            [...flags]
+              .map(
+                (i) => "<p>" + rules[i][0] + " <b>" + rules[i][1] + "</b></p>",
+              )
+              .join("") +
+            "<hr>New challan " +
+            amount +
+            " · Earlier balance " +
+            due +
+            "<strong>Total due " +
+            (amount + due) +
+            '</strong><p>Unpaid · no real money</p><div class="row">' +
+            btn("settle", "Simulate payment & release", "gold") +
+            btn("outstanding", "Record unpaid & release") +
+            "</div>",
+    );
+    ui.querySelector("article")!.insertAdjacentHTML(
+      "beforeend",
+      " " + btn("back", "Back"),
+    );
+    return;
+  }
   if (paused) {
     ui.innerHTML = modal(
       "<h2>Shift paused</h2>" +
@@ -94,7 +144,7 @@ function draw() {
   }
   if (page === "guide") {
     ui.innerHTML = modal(
-      `<small>Bull Temple Road / 05 min</small><h2>Checkpoint briefing</h2><p>Drag to look. Scroll to focus. Click an approaching two-wheeler in the kerb lane or press <b>Space</b> to target the nearest eligible rider. Signal STOP before they pass.</p><p>Check helmets, passengers, phone use and the front plate. Request each record, compare the plate to the RC and mark your findings. Check history separately.</p><p>Accuracy earns points. Repeated clean stops cost trust. Esc pauses.</p>${manual}<hr>${btn("start", "Go on duty", "gold")} ${btn("home", "Back")}`,
+      `<small>Bull Temple Road / 05 min</small><h2>Checkpoint briefing</h2><p>L locks mouse · Drag to look. Scroll to focus. Click an approaching two-wheeler from either direction or press <b>Space</b> to target the nearest eligible rider. Signal STOP before they pass.</p><p>Check helmets, passengers, phone use and the front plate. Request each record, compare the plate to the RC and mark your findings. Check history separately.</p><p>Accuracy earns points. Repeated clean stops cost trust. Esc pauses.</p>${manual}<hr>${btn("start", "Go on duty", "gold")} ${btn("home", "Back")}`,
     );
     return;
   }
@@ -102,7 +152,7 @@ function draw() {
     let best = Math.max(score, Number(localStorage.beatBest || 0));
     localStorage.beatBest = best;
     ui.innerHTML = modal(
-      `<small>Shift complete • Basavanagudi</small><h2>${score >= 400 && integrity >= 90 ? "Outstanding" : score >= 180 ? "Steady service" : "In training"}</h2><strong>${score} pts · Best ${best}</strong><hr>Inspections ${count} · Correct releases ${released}<br>Vigilance ${correct} found / ${missed} missed<br>Incorrect decisions ${errors} · Challans ${tickets}<br>Accuracy ${count ? Math.round((100 * (count - errors)) / count) : 0}% · Safety ${safety} safe outcomes<br>Integrity ${integrity} · Public trust ${trust}<br>Efficient checks ${efficiency}<hr>${btn("restart", "New shift", "gold")} ${btn("home", "Menu")}`,
+      `<small>Shift complete • Basavanagudi</small><h2>${score >= 400 && integrity >= 90 ? "Outstanding" : score >= 180 ? "Steady service" : "In training"}</h2><strong>${score} pts · Best ${best}</strong><hr>Inspections ${count} · Correct releases ${released}<br>Vigilance ${correct} found / ${missed} missed<br>Incorrect decisions ${errors} · Challans ${tickets} · Seizures ${holds}<br>Accuracy ${count ? Math.round((100 * (count - errors)) / count) : 0}% · Safety ${safety} safe outcomes<br>Integrity ${integrity} · Public trust ${trust}<br>Efficient checks ${efficiency}<hr>${btn("restart", "New shift", "gold")} ${btn("home", "Menu")}`,
     );
     return;
   }
@@ -117,7 +167,7 @@ ${r.bribe && !ethics ? '“Could I pay you directly to forget this?”<div class
 <div class="card"><small>${docs[tab] || "Records"} · SIM ONLY</small><br>${paid && tab === 6 ? "Balance cleared" : card}${tab === 6 && r.pending && !paid ? "<br>" + btn("pay", "Simulate payment", "gold") : ""}</div>${receipt}
 <small>Mark findings · ${[...flags].reduce((a, i) => a + rules[i][1], 0)} credits</small><div class="row">${rules.map(([n], i) => btn("f" + i, n, flags.has(i) ? "on" : "", i >= 4 && i < 9 && !seen.has([1, 3, 4, 5, 3][i - 4]))).join("")}</div>
 ${seen.has(3) && seen.has(2) ? (checked ? "<b>" + (r.has(8) ? "Supervisor confirms mismatch · hold authorized" : r.has(5) ? "RC unavailable · refer to supervisor" : "No hold authorized") + "</b>" : btn("verify", "Request verification")) : ""}
-${manual}<div class="row">${["Release", "Warn", "Challan", "Refer", "Impound"].map((a) => btn(a, a, a === "Challan" ? "gold" : "", a === "Impound" && !(checked && r.has(8)))).join("")}</div></article>`;
+${manual}<div class="row">${["Release", "Warn", "Challan", "Refer", "Impound"].map((a) => btn(a, a === "Challan" ? "Fine & release" : a === "Impound" ? "Seize vehicle" : a === "Refer" ? "Refer to supervisor" : a, a === "Challan" ? "gold" : "", (a === "Impound" && !(checked && r.has(8))) || (a === "Challan" && (!seen.has(6) || ![...flags].some((i) => rules[i][1]))))).join("")}</div></article>`;
     return;
   }
   ui.innerHTML =
@@ -133,7 +183,7 @@ ${manual}<div class="row">${["Release", "Warn", "Challan", "Refer", "Impound"].m
               btn("stop", "Signal STOP", "gold") +
               btn("cancel", "Cancel")) +
           "</aside>"
-        : "<aside>Click a rider &nbsp; / &nbsp; Space to target &nbsp; / &nbsp; Drag to look " +
+        : "<aside>Click a rider &nbsp; / &nbsp; Space to target &nbsp; / &nbsp; L locks mouse · Drag to look " +
           btn("reset", "Centre") +
           "</aside>");
 }
@@ -182,10 +232,11 @@ function finish(action: string) {
     0,
     integrity -
       (r.bribe && !ethics ? 10 : 0) -
-      (!ok && action === "Challan" ? 12 : 0),
+      (!ok && (action === "Challan" || action === "Impound") ? 12 : 0),
   );
+  if (action === "Impound") holds++;
   let fine = [...flags].reduce((a, i) => a + rules[i][1], 0);
-  feedback = `<small>Case ${count} · ${ok ? "Correct decision" : "Review decision"}</small><h2>${delta > 0 ? "+" : ""}${delta} points</h2><p>${r.issues.map((i) => rules[i][0]).join(", ") || "No current violations"}. Expected <b>${r.answer}</b>. ${r.has(8) ? "The supervisor must confirm a different registration before a hold." : r.has(5) ? "A missing record needs supervisor review." : r.answer === "Release" ? "Previous notices alone do not justify a new penalty." : r.answer === "Warn" ? "PUC alone qualifies for a warning." : "Record all current offences on one ticket."}</p><p>${hit} found · ${lost} missed · ${wrong} unsupported. ${full ? "All checks complete." : 7 - seen.size + " checks skipped."} ${clean > 1 ? "Repeated clean stops reduce trust." : ""} ${r.bribe ? ethics || "Offer went unreported." : ""}</p>${action === "Challan" ? "<p>SIM-C" + ++tickets + " · " + fine + " credits issued</p>" : ""}${manual}<hr>`;
+  feedback = `<small>Case ${count} · ${ok ? "Correct decision" : "Review decision"}</small><h2>${delta > 0 ? "+" : ""}${delta} points</h2><p>${r.issues.map((i) => rules[i][0]).join(", ") || "No current violations"}. Expected <b>${r.answer}</b>. ${r.has(8) ? "The supervisor must confirm a different registration before a hold." : r.has(5) ? "A missing record needs supervisor review." : r.answer === "Release" ? "Previous notices alone do not justify a new penalty." : r.answer === "Warn" ? "PUC alone qualifies for a warning." : "Record all current offences on one ticket."}</p><p>${hit} found · ${lost} missed · ${wrong} unsupported. ${full ? "All checks complete." : 7 - seen.size + " checks skipped."} ${clean > 1 ? "Repeated clean stops reduce trust." : ""} ${r.bribe ? ethics || "Offer went unreported." : ""}</p>${action === "Challan" ? "<p>SIM-C" + ++tickets + " · " + fine + " credits issued · " + (settled ? "Paid · SIM-R" + count + " · " + (fine + 120 * r.pending) + " credits cleared" : "Outstanding · " + (fine + 120 * r.pending) + " credits") + " · Released</p>" : action === "Impound" ? "<b>Vehicle seized · SIM-H" + holds + "</b>" : ""}${manual}<hr>`;
   v.mode = action === "Impound" ? "tow" : "drive";
   v.speed = 0;
   selected = undefined;
@@ -202,12 +253,19 @@ function stop() {
   if (!selected || selected.mode !== "drive") return;
   selected.focus = false;
   selected.mode = "stop";
+  selected.from = selected.offset;
   selected.start = selected.z;
   selected.time = 0;
   tone(1900, 0.5, 2600);
   draw();
 }
-ui.oninput = (e) => setVolume(+(e.target as HTMLInputElement).value);
+ui.oninput = (e) => {
+  let t = e.target as HTMLInputElement;
+  if (t.id === "sense") {
+    sensitivity = +t.value;
+    localStorage.sensitivity = t.value;
+  } else setVolume(+t.value);
+};
 ui.onclick = (e) => {
   let id = (e.target as HTMLElement).dataset.id;
   if (!id) return;
@@ -215,8 +273,8 @@ ui.onclick = (e) => {
   tone();
   if (id === "mute") setVolume(volume ? 0 : 0.32);
   else if (id === "quality") {
-    low = !low;
-    localStorage.beatLow = low ? "1" : "0";
+    quality = (quality + 1) % 4;
+    localStorage.quality = quality;
     resize();
   } else if (id === "start" || id === "restart") {
     if (selected) {
@@ -226,6 +284,8 @@ ui.onclick = (e) => {
     selected = undefined;
     paused = false;
     left = 300;
+    holds = 0;
+    invoice = "";
     score =
       count =
       correct =
@@ -264,20 +324,43 @@ ui.onclick = (e) => {
     if (id === "accept") integrity = Math.max(0, integrity - 35);
   } else if (/^d\d/.test(id)) seen.add((tab = +id[1]));
   else if (/^f\d/.test(id)) {
-    let i = +id[1];
+    let i = Number(id.slice(1));
     if (flags.has(i)) flags.delete(i);
     else flags.add(i);
-  } else if (page === "inspect") {
-    finish(id);
+  } else if (id === "Challan") invoice = "fine";
+  else if (id === "Impound" && checked && selected?.r.has(8)) invoice = "hold";
+  else if (id === "back") invoice = "";
+  else if (page === "inspect") {
+    if (id === "confirmHold" && (!checked || !selected!.r.has(8))) return;
+    settled = id === "settle";
+    invoice = "";
+    finish(
+      id === "confirmHold"
+        ? "Impound"
+        : id === "outstanding" || settled
+          ? "Challan"
+          : id,
+    );
     return;
   } else {
     page = id;
     reset();
   }
   draw();
+  if (
+    page === "observe" &&
+    !paused &&
+    !selected &&
+    ["start", "resume", "observe", "restart"].includes(id) &&
+    e.isTrusted
+  )
+    lock();
 };
 const eligible = (v: Rider) =>
-  v.lane === 5 && v.z < -57 && v.z > -88 && v.mode === "drive";
+  v.bike &&
+  v.mode === "drive" &&
+  (v.destination - v.z) * Math.sign(v.lane) > 1 &&
+  (v.destination - v.z) * Math.sign(v.lane) < 48;
 function select(v?: Rider) {
   if (v) {
     selected = v;
@@ -288,6 +371,7 @@ function select(v?: Rider) {
 }
 onkeydown = (e) => {
   if (e.repeat) return;
+  if (e.code === "KeyL" && page === "observe" && !paused && !selected) lock();
   if (e.code === "Escape" && ["observe", "inspect", "review"].includes(page)) {
     paused = !paused;
     draw();
@@ -296,7 +380,11 @@ onkeydown = (e) => {
     e.preventDefault();
     selected
       ? stop()
-      : select(traffic.filter(eligible).sort((a, b) => b.z - a.z)[0]);
+      : select(
+          traffic
+            .filter((v) => eligible(v) && project(v).z < 1)
+            .sort((a, b) => Math.abs(project(a).x) - Math.abs(project(b).x))[0],
+        );
   }
 };
 const cue = document.createElement("div");
@@ -307,13 +395,18 @@ let drag = false,
 canvas.onpointerdown = (e) => {
   drag = true;
   moved = 0;
-  canvas.setPointerCapture(e.pointerId);
+  if (!document.pointerLockElement) canvas.setPointerCapture(e.pointerId);
 };
 canvas.onpointermove = (e) => {
-  if (drag && !paused && !selected && page === "observe") {
+  if (
+    (drag || document.pointerLockElement === canvas) &&
+    !paused &&
+    !selected &&
+    page === "observe"
+  ) {
     moved += Math.abs(e.movementX) + Math.abs(e.movementY);
-    yaw -= e.movementX * 0.004;
-    pitch = T.MathUtils.clamp(pitch - e.movementY * 0.003, -0.65, 0.55);
+    yaw -= e.movementX * sensitivity;
+    pitch = T.MathUtils.clamp(pitch - e.movementY * sensitivity, -1.24, 1.24);
   }
 };
 canvas.onwheel = (e) => {
@@ -327,28 +420,47 @@ function project(v: Rider) {
 canvas.onpointerup = (e) => {
   drag = false;
   if (page !== "observe" || paused || selected || moved > 6) return;
-  let best = 1,
-    target: Rider | undefined;
-  for (let v of traffic.filter(eligible)) {
-    let p = project(v),
-      k = innerHeight / camera.position.distanceTo(v.g.position),
-      d = Math.hypot(
-        (((p.x + 1) * innerWidth) / 2 - e.clientX) / Math.max(26, k * 0.63),
-        (((1 - p.y) * innerHeight) / 2 - e.clientY) / Math.max(32, k * 1.15),
+  const aim = document.pointerLockElement
+    ? new T.Vector2()
+    : new T.Vector2(
+        (e.clientX / innerWidth) * 2 - 1,
+        1 - (e.clientY / innerHeight) * 2,
       );
-    if (p.z < 1 && d < best) {
-      target = v;
-      best = d;
+  const ray = new T.Raycaster();
+  ray.setFromCamera(aim, camera);
+  let near = Infinity,
+    chosen: Rider | undefined;
+  for (const v of traffic) {
+    const local = ray.ray
+      .clone()
+      .applyMatrix4(v.g.matrixWorld.clone().invert());
+    const hit = local.intersectBox(
+      new T.Box3(
+        new T.Vector3(v.bike ? -0.43 : -0.9, 0.04, v.bike ? -1.06 : -2),
+        new T.Vector3(v.bike ? 0.43 : 0.9, 1.86, v.bike ? 1.05 : 2),
+      ),
+      new T.Vector3(),
+    );
+    if (!hit) continue;
+    const distance = local.origin.distanceTo(hit);
+    if (distance < near) {
+      near = distance;
+      chosen = v;
     }
   }
-  select(target);
+  if (chosen && eligible(chosen)) select(chosen);
 };
 function resize() {
-  camera.aspect = innerWidth / innerHeight;
+  preset(quality);camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(low ? 0.78 : Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(
+    [0.72, 1, Math.min(devicePixelRatio, 1.5), Math.min(devicePixelRatio, 2)][
+      quality
+    ],
+  );
   renderer.setSize(innerWidth, innerHeight);
-  renderer.shadowMap.enabled = !low;
+  renderer.shadowMap.enabled = quality > 0;
+  renderer.shadowMap.type = quality > 1 ? T.PCFShadowMap : T.BasicShadowMap;
 }
 onresize = resize;
 resize();
@@ -394,6 +506,7 @@ function frame(now: number) {
       flags.clear();
       tab = -1;
       checked = paid = false;
+      invoice = "";
       receipt = ethics = "";
       started = left;
       tone(320, 0.3, 85);
@@ -403,6 +516,16 @@ function frame(now: number) {
     if (Math.random() < dt * 0.06) tone(415, 0.28, 390);
   }
   camera.position.set(road(-53) + 7.55, 1.79, -53);
+  if (
+    selected &&
+    selected.lane < 0 &&
+    !selected.r.has(10) &&
+    selected.mode !== "drive"
+  ) {
+    let f = selected.time;
+    camera.position.x -= 15.1 * f * f * (3 - 2 * f);
+    camera.position.y += Math.sin(f * Math.PI) * 2.5;
+  }
   let y = live ? yaw : 1.12 + 0.08 * Math.sin(elapsed * 0.2),
     p = live ? pitch : 0.015;
   if (selected) {
@@ -414,26 +537,11 @@ function frame(now: number) {
   }
   let target = new T.Quaternion().setFromEuler(new T.Euler(p, y, 0, "YXZ"));
   camera.quaternion.slerp(target, 1 - Math.exp(-dt * 10));
-  camera.fov += ((zoom && !selected ? 32 : 58) - camera.fov) * dt * 9;
+  camera.fov +=
+    ((zoom && !selected ? 32 : selected ? 58 : 67) - camera.fov) * dt * 9;
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
-  let closest =
-    page === "observe" && !selected
-      ? traffic.filter(eligible).sort((a, b) => b.z - a.z)[0]
-      : undefined;
-  cue.hidden = true;
-  if (closest) {
-    let pt = project(closest);
-    if (pt.z < 1 && Math.abs(pt.x) < 0.98) {
-      cue.hidden = false;
-      cue.style.left = (1 + pt.x) * 50 + "%";
-      cue.style.top =
-        ((1 - pt.y) * innerHeight) / 2 -
-        (innerHeight * 1.02) / camera.position.distanceTo(closest.g.position) -
-        15 +
-        "px";
-    }
-  }
+  cue.hidden = page !== "observe" || !!selected;
   let mark = document.getElementById("mark");
   if (mark && selected) {
     let a = project(selected);

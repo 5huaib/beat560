@@ -23,125 +23,9 @@ const colors = [
   0x3e8a78,
   0x924d76,
 ];
-function person(g: T.Group, seat: boolean, helmet: boolean, phone = false) {
-  let skin = pick([0x934f30, 0xc78055, 0xad6744]),
-    shirt = pick(colors),
-    legs = [];
-  oval(g, shirt, 0, 0.26, 0, 0.47, 0.65, 0.32);
-  box(g, shirt, 0, 0.2, 0, 0.39, 0.43, 0.27);
-  oval(g, skin, 0, 0.71, 0, 0.253, 0.34, 0.27);
-  oval(g, skin, 0, 0.7, 0.138, 0.065, 0.072, 0.06);
-  oval(g, 0x251b18, 0, 0.81, -0.015, 0.29, 0.18, 0.29);
-  if (helmet) {
-    oval(g, pick([dark, white, 0xcc3730]), 0, 0.75, -0.03, 0.39, 0.4, 0.39);
-    oval(g, 0x304352, 0, 0.75, 0.106, 0.36, 0.22, 0.2);
-    box(g, dark, 0, 0.61, 0.12, 0.3, 0.072, 0.14);
-  } else
-    for (let s of [-1, 1])
-      oval(g, dark, s * 0.057, 0.743, 0.122, 0.024, 0.016, 0.018);
-  for (let s of [-1, 1]) {
-    if (!helmet) {
-      oval(g, skin, s * 0.127, 0.71, 0, 0.047, 0.081, 0.046);
-      box(g, 0x45271f, s * 0.051, 0.767, 0.121, 0.052, 0.009, 0.012);
-      oval(g, 0x703f32, 0, 0.657, 0.119, 0.069, 0.012, 0.015);
-    } else {
-      box(
-        g,
-        0x819cad,
-        s * 0.082,
-        0.791,
-        0.189,
-        0.061,
-        0.014,
-        0.008,
-      ).rotation.z = 0.18;
-      oval(g, steel, s * 0.181, 0.726, -0.012, 0.025, 0.054, 0.054);
-    }
-    let leg = group(g, 0.115 * s, 0, 0);
-    legs.push(leg);
-    box(
-      leg,
-      dark,
-      0,
-      seat ? -0.07 : -0.2,
-      seat ? 0.14 : 0,
-      0.165,
-      0.44,
-      0.16,
-    ).rotation.x = seat ? -1.24 : 0;
-    box(
-      leg,
-      0x334252,
-      0,
-      seat ? -0.34 : -0.61,
-      seat ? 0.24 : 0,
-      0.14,
-      0.44,
-      0.145,
-    ).rotation.x = seat ? 0.4 : 0;
-    oval(
-      leg,
-      dark,
-      0,
-      seat ? -0.56 : -0.82,
-      seat ? 0.25 : 0.05,
-      0.18,
-      0.13,
-      0.29,
-    );
-    if (phone && s === 1) {
-      oval(g, shirt, 0.278, 0.32, 0.025, 0.16, 0.34, 0.15).rotation.z = 0.45;
-      oval(g, skin, 0.292, 0.458, 0.079, 0.102, 0.431, 0.107).rotation.z = 0.29;
-      oval(g, skin, 0.25, 0.652, 0.085, 0.096, 0.139, 0.089);
-      box(g, dark, 0.219, 0.717, 0.06, 0.045, 0.215, 0.117);
-      box(g, 0x42bbff, 0.244, 0.728, 0.06, 0.009, 0.166, 0.093);
-      continue;
-    }
-    oval(
-      g,
-      skin,
-      s * 0.24,
-      seat ? 0.213 : -0.12,
-      seat ? 0.497 : 0,
-      0.11,
-      0.117,
-      0.119,
-    );
-    oval(
-      g,
-      shirt,
-      0.235 * s,
-      0.32,
-      seat ? 0.12 : 0,
-      0.15,
-      0.38,
-      0.155,
-    ).rotation.x = seat ? -0.92 : 0;
-    oval(
-      g,
-      skin,
-      0.24 * s,
-      seat ? 0.21 : 0.04,
-      seat ? 0.38 : 0,
-      0.104,
-      0.34,
-      0.115,
-    ).rotation.x = seat ? -1.49 : 0;
-  }
-  if (!seat) {
-    box(g, dark, 0, 0.29, -0.195, 0.36, 0.49, 0.2);
-    box(g, 0x926049, 0, 0.25, -0.31, 0.26, 0.19, 0.05);
-  }
-  if (!seat) {
-    for (let leg of legs) {
-      g.remove(leg);
-      batch(leg);
-    }
-    batch(g);
-    g.add(...legs);
-  }
-  return legs;
-}
+import { person } from "./people";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+const curved = new RoundedBoxGeometry(1, 1, 1, 3, 0.16);
 function vehicle(bike: boolean, auto: boolean, r: ReturnType<typeof record>) {
   let g = group(scene),
     body = group(g),
@@ -182,13 +66,46 @@ function vehicle(bike: boolean, auto: boolean, r: ReturnType<typeof record>) {
       ).rotation.z = Math.PI / 2;
       for (let i = 0; i < 3; i++)
         box(w, dark, 0, 0, 0, 0.17, 0.42, 0.035).rotation.x = (i * Math.PI) / 3;
+      for (let i = 0; i < 9; i++)
+        box(w, 0x9aa5ac, 0, 0, 0, 0.123, 0.433, 0.016).rotation.x =
+          (i * Math.PI) / 9;
       batch(w);
     }
   if (bike) {
     oval(body, c, 0, 0.6, -0.28, 0.53, 0.44, 1.2);
-    box(body, dark, 0, 0.79, -0.19, 0.46, 0.14, 1.17);
+    box(body, dark, 0, 0.79, -0.19, 0.39, 0.14, 1.17, curved);
+    for (let side of [-1, 1]) {
+      box(body, steel, side * 0.177, 0.242, 0.212, 0.256, 0.026, 0.067);
+      box(body, dark, side * 0.198, 0.234, -0.316, 0.22, 0.046, 0.082);
+      oval(body, 0x303a44, side * 0.153, 0.548, -0.348, 0.087, 0.165, 0.456);
+      for (let i = 0; i < 6; i++)
+        box(
+          body,
+          steel,
+          side * 0.173,
+          0.388 + i * 0.037,
+          0.139,
+          0.051,
+          0.012,
+          0.253,
+        );
+      box(
+        body,
+        steel,
+        side * 0.147,
+        0.457,
+        -0.469,
+        0.042,
+        0.422,
+        0.047,
+      ).rotation.x = 0.48;
+      oval(body, 0xa9ccda, 0.376 * side, 1.29, 0.553, 0.134, 0.07, 0.02);
+    }
+    box(body, 0x17212a, 0, 1.106, 0.446, 0.209, 0.084, 0.16, curved);
+    oval(body, steel, 0.239, 0.379, -0.481, 0.133, 0.126, 0.598);
+    oval(body, 0x171a1e, 0.239, 0.389, -0.77, 0.104, 0.094, 0.028);
     if (scooter) {
-      box(body, c, 0, 0.73, 0.55, 0.47, 0.69, 0.15).rotation.x = -0.19;
+      box(body, c, 0, 0.73, 0.55, 0.47, 0.69, 0.15, curved).rotation.x = -0.19;
       box(body, dark, 0, 0.32, 0.31, 0.49, 0.08, 0.64);
     } else {
       oval(body, c, 0, 0.85, 0.29, 0.49, 0.42, 0.63);
@@ -219,11 +136,12 @@ function vehicle(bike: boolean, auto: boolean, r: ReturnType<typeof record>) {
         true,
         j === 0 ? !r.has(0) : j > 1 || !r.has(1),
         j === 0 && r.has(9),
+        j > 0,
       );
   } else {
     let w = auto ? 1.36 : 1.79,
       l = auto ? 2.55 : 3.95;
-    box(body, auto ? 0x148557 : c, 0, 0.64, 0, w, 0.74, l);
+    box(body, auto ? 0x148557 : c, 0, 0.64, 0, w, 0.74, l, curved);
     box(
       body,
       0x263f50,
@@ -233,6 +151,7 @@ function vehicle(bike: boolean, auto: boolean, r: ReturnType<typeof record>) {
       w - 0.14,
       auto ? 0.82 : 0.59,
       l - 1.19,
+      curved,
     );
     box(
       body,
@@ -243,6 +162,7 @@ function vehicle(bike: boolean, auto: boolean, r: ReturnType<typeof record>) {
       w - 0.06,
       0.16,
       l - 1.1,
+      curved,
     );
     for (let s of [-1, 1]) {
       for (let i of [-1, 0, 1])
@@ -295,7 +215,7 @@ function vehicle(bike: boolean, auto: boolean, r: ReturnType<typeof record>) {
 export type Rider = ReturnType<typeof spawn>;
 function spawn(lane: number, z: number, level: number) {
   let bike = Math.abs(lane) === 5,
-    r = record(level),
+    r = record(level, lane === -5 && Math.random() < 0.12),
     v = vehicle(bike, Math.random() < 0.4, r);
   return {
     ...v,
@@ -306,18 +226,25 @@ function spawn(lane: number, z: number, level: number) {
     speed: 6,
     target: 6 + Math.random() * 4,
     focus: false,
-    offset: lane,
+    offset: r.has(10) ? 6.22 : lane,
     mode: "drive",
     time: 0,
     start: z,
     from: lane,
+    destination: lane > 0 ? -55 : -51,
   };
 }
 export const traffic: Rider[] = [];
 for (let lane of [-5, -1.7, 1.7, 5])
-  for (let i = 0; i < 10; i++)
+  for (let i = 0; i < (Math.abs(lane) === 5 ? 18 : 11); i++)
     traffic.push(
-      spawn(lane, -183 + i * 24 + (lane === 5 ? 1 : Math.random() * 7), 0),
+      spawn(
+        lane,
+        -183 +
+          i * (Math.abs(lane) === 5 ? 13.6 : 22) +
+          (lane === 5 ? 1 : Math.random() * 7),
+        0,
+      ),
     );
 for (let i = 0; i < 4; i++) {
   let v = vehicle(true, false, record(0));
@@ -328,6 +255,11 @@ const students = Array.from({ length: 5 }, (_, i) => {
   let g = group(scene);
   return { g, legs: person(g, false, false), i };
 });
+for (let z of [-102, -29, 6, 16]) {
+  let v = vehicle(false, false, record(0));
+  v.g.position.set(road(z) + 10.25, 0.14, z);
+  v.g.rotation.y = angle(z);
+}
 let density = 0;
 let walkers = Array.from({ length: 28 }, (_, i) => {
   let g = group(scene);
@@ -366,26 +298,38 @@ export function update(dt: number, t: number, level: number) {
       1.04,
       p.z,
     );
+    p.g.position.y += 0.026 * Math.abs(Math.sin(t * 6 + p.z));
+    p.g.rotation.z = 0.023 * Math.cos(t * 6 + p.z);
     p.g.rotation.y = angle(p.z) + (p.v < 0 ? Math.PI : 0);
     p.legs.forEach(
-      (l, i) => (l.rotation.x = Math.sin(t * 6 + p.z) * 0.52 * (i ? 1 : -1)),
+      (l, i) => (l.rotation.x = Math.sin(t * 6 + p.z) * 0.39 * (i ? 1 : -1)),
     );
   }
   for (let v of traffic) {
     let s = Math.sign(v.lane),
       prev = v.z;
     if (v.mode === "stop") {
-      v.time = Math.min(1, v.time + dt / Math.max(1, (-55 - v.start) / 5));
+      v.time = Math.min(
+        1,
+        v.time + dt / Math.max(1, Math.abs(v.destination - v.start) / 4.5),
+      );
       let f = v.time;
-      v.z = v.start + (-55 - v.start) * f * (2 - f);
-      v.offset = 5 + 1.16 * f * f * (3 - 2 * f);
+      v.z = v.start + (v.destination - v.start) * f * (2 - f);
+      v.offset =
+        v.from +
+        ((v.r.has(10) ? 6.22 : s * 6.16) - v.from) * f * f * (3 - 2 * f);
       if (f === 1) v.mode = "inspect";
     } else if (v.mode === "drive") {
       if (
-        v.offset > 5.9 &&
+        Math.abs(v.offset) > 5.9 &&
+        !v.r.has(10) &&
         v.speed < 0.1 &&
         traffic.some(
-          (a) => a !== v && a.lane === 5 && a.z < v.z && v.z - a.z < 12,
+          (a) =>
+            a !== v &&
+            a.lane === v.lane &&
+            (v.z - a.z) * s > 0 &&
+            (v.z - a.z) * s < 10,
         )
       )
         continue;
@@ -405,7 +349,7 @@ export function update(dt: number, t: number, level: number) {
         (Math.min(v.focus ? 1.2 : v.target, Math.max(0, gap - 5)) - v.speed) *
         Math.min(1, dt * 3);
       v.z += s * v.speed * dt;
-      v.offset += (v.lane - v.offset) * dt * 1.6;
+      v.offset += ((v.r.has(10) ? 6.22 : v.lane) - v.offset) * dt * 1.6;
       if (v.z > 64 || v.z < -185) {
         scene.remove(v.g);
         v.g.traverse((m) => {
@@ -425,8 +369,12 @@ export function update(dt: number, t: number, level: number) {
         v.mode = "drive";
       }
     }
+    v.g.visible = Math.abs(v.z + 53) < 135;
     v.g.position.set(road(v.z) + v.offset, 0, v.z);
-    v.g.rotation.y = angle(v.z) + (s < 0 ? Math.PI : 0);
+    v.g.rotation.y =
+      (v.mode === "stop" ? Math.sin(v.time * Math.PI) * 0.17 : 0) +
+      angle(v.z) +
+      (s < 0 ? Math.PI : 0);
     v.wheels.forEach((w) => (w.rotation.x += ((v.z - prev) * s) / 0.31));
   }
 }

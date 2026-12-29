@@ -246,3 +246,29 @@ canvas {
     font-size: 19px;
   }
 }
+#cue {
+  left: 50%;
+  top: 50%;
+  width: 17px;
+  height: 17px;
+  border: 1px solid white;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 3px #0009;
+}
+#cue:after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  background: white;
+  border-radius: 50%;
+}
+.terminal {
+  animation: enter 0.18s ease-out;
+}
+@keyframes enter {
+  from {
+    opacity: 0.4;
+    transform: translateX(10px);
+  }
+}

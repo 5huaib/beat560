@@ -5,11 +5,11 @@ export const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(58, 1, 0.06, 220),
   renderer = new T.WebGLRenderer({ antialias: true });
 document.body.prepend(renderer.domElement);
-scene.background = new T.Color(0xaddafa);
-scene.fog = new T.FogExp2(0xffefda, 0.012);
-const sun = new T.DirectionalLight(0xffe2ba, 2.25);
+scene.background = new T.Color(0xb2d3e5);
+scene.fog = new T.FogExp2(0xefe4ce, 0.009);
+const sun = new T.DirectionalLight(0xffe3bc, 2.85);
 sun.target.position.set(92, 0, -59);
-sun.position.set(122, 48, -80);
+sun.position.set(133, 40, -82);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, {
   left: -37,
@@ -22,7 +22,7 @@ sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.normalBias = 0.035;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
-scene.add(sun, sun.target, new T.HemisphereLight(0xe6f4ff, 0xe7c8aa, 1.65));
+scene.add(sun, sun.target, new T.HemisphereLight(0xe6f4ff, 0xd4b697, 1.27));
 export const pick = <A>(a: A[]) => a[Math.floor(Math.random() * a.length)];
 export const group = (p: T.Object3D, x = 0, y = 0, z = 0) => {
   let g = new T.Group();
@@ -123,7 +123,17 @@ export function batch(g: T.Group) {
   g.add(m);
   a.forEach((b) => b.dispose());
 }
-const paint = new T.MeshStandardMaterial({ vertexColors: true });
+const paint = new T.MeshStandardMaterial({
+  vertexColors: true,
+  roughness: 0.69,
+});
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+const pmrem = new T.PMREMGenerator(renderer),
+  room = new RoomEnvironment();
+scene.environment = pmrem.fromScene(room, 0.06).texture;
+scene.environmentIntensity = 0.24;
+pmrem.dispose();
+room.dispose();
 const path = [
   [201, -211],
   [197, -203.3],
@@ -145,21 +155,26 @@ export function road(z: number) {
 }
 export const angle = (z: number) => Math.atan((road(z + 4) - road(z - 4)) / 8);
 const city = group(scene);
-box(city, 0x998f76, 115, -0.32, -60, 340, 0.4, 340);
-let tex = document.createElement("canvas");
-tex.width = tex.height = 512;
-let ctx = tex.getContext("2d")!;
-for (let i = 0; i < 262144; i++) {
-  let k = 53 + Math.random() * 30;
-  ctx.fillStyle = "rgb(" + k + "," + (k + 3) + "," + (k + 7) + ")";
-  ctx.fillRect(i % 512, i >> 9, 1, 1);
+box(city, 0x998f76, 115, -0.32, -60, 640, 0.4, 620);
+const texture = new T.TextureLoader();
+function layer(key: string) {
+  let tex = texture.load("/art/" + key + ".jpg");
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.repeat.set(4.8, 1);
+  tex.anisotropy = 8;
+  return tex;
 }
-let map = new T.CanvasTexture(tex);
+let map = layer("diff");
 map.colorSpace = T.SRGBColorSpace;
-map.wrapS = map.wrapT = T.RepeatWrapping;
-map.repeat.set(3, 1);
-let asphalt = new T.MeshStandardMaterial({ map });
-for (let z = -190; z < 76; z += 2) {
+let asphalt = new T.MeshStandardMaterial({
+  map,
+  normalMap: layer("nor_gl"),
+  roughnessMap: layer("rough"),
+  normalScale: new T.Vector2(0.63, 0.63),
+  color: 0x999999,
+});
+const crowns: T.Matrix4[] = [];
+for (let z = -256; z < 152; z += 2) {
   let g = group(city, road(z), 0, z);
   g.rotation.y = angle(z);
   box(g, asphalt, 0, -0.055, 0, 14, 0.1, 2.85);
@@ -175,18 +190,20 @@ for (let z = -190; z < 76; z += 2) {
       box(t, 0x614634, 0, 3, 0, 0.52, 6, 0.5);
       for (let j = -1; j <= 1; j++) {
         box(t, 0x594533, j, 5, 0, 0.28, 4, 0.3).rotation.z = -j * 0.58;
-        for (let k = 0; k < 5; k++)
-          box(
-            t,
-            pick([0x476931, 0x73933d, 0x365733, 0x8b9d46]),
-            j * 2 + Math.random(),
-            6 + Math.random() * 3,
+        t.updateWorldMatrix(true, false);
+        for (let k = 0; k < 12; k++) {
+          let at = new T.Vector3(
+            j * 2.15 + Math.random() * 2 - 1,
+            5.7 + Math.random() * 3.6,
             Math.random() * 6 - 3,
-            5,
-            4,
-            5,
-            leaf,
+          ).applyMatrix4(t.matrixWorld);
+          crowns.push(
+            new T.Matrix4()
+              .makeRotationY(Math.random() * 6)
+              .scale(new T.Vector3(2.4, 1.71, 2.3))
+              .setPosition(at),
           );
+        }
       }
     }
     if (z % 24 === 0) {
@@ -220,8 +237,9 @@ for (let a of blocks) {
     }),
   ).rotation.x = -Math.PI / 2;
 }
-for (let z = -152; z < 58; z += 10) {
+for (let z = -242; z < 142; z += 10) {
   for (let s of [-1, 1]) {
+    if (s < 0 && Math.abs(z + 70) < 46) continue;
     let g = group(city, road(z) + s * (s < 0 ? 24 : 16), 0, z);
     g.rotation.y = angle(z) + (s > 0 ? Math.PI : 0);
     let floors = s < 0 ? 5 : pick([2, 3, 4]);
@@ -240,6 +258,18 @@ for (let z = -152; z < 58; z += 10) {
       for (let i = -4; i <= 4; i += 2) {
         box(g, 0x304757, 0.05, 1.65 + 3.2 * f, i, 0.12, 1.9, 1.6);
         box(g, steel, 0.12, 1.65 + 3.2 * f, i, 0.1, 1.9, 0.07);
+      }
+    }
+    for (let i of [-4.8, 0, 4.8])
+      box(g, 0xf1e4d3, 0.18, floors * 1.6, i, 0.38, floors * 3.2, 0.25);
+    for (let f = 1; f < floors; f++) {
+      for (let y of [0.15, 0.69, 0.98])
+        box(g, dark, 0.85, f * 3.2 + y, 0, 0.052, 0.042, 9.6);
+      for (let i = -4; i <= 4; i++)
+        box(g, dark, 0.85, f * 3.2 + 0.49, i, 0.041, 0.98, 0.043);
+      if (Math.random() < 0.6) {
+        box(g, 0xd0cec3, 0.44, f * 3.2 + 0.53, 3.1, 0.48, 0.69, 1.08);
+        oval(g, steel, 0.699, f * 3.2 + 0.54, 3.1, 0.063, 0.55, 0.56);
       }
     }
     if (s > 0) {
@@ -261,7 +291,7 @@ for (let z = -152; z < 58; z += 10) {
     }
   }
 }
-for (let z = -155; z < 60; z += 3) {
+for (let z = -245; z < 144; z += 3) {
   if (Math.abs(z + 71) < 7) continue;
   let g = group(city, road(z) - 13, 0, z);
   g.rotation.y = angle(z);
@@ -269,8 +299,119 @@ for (let z = -155; z < 60; z += 3) {
   box(g, white, 0, 2, 0, 0.65, 0.15, 4.1);
   box(g, 0xf1d8ac, 0, 1, 0, 0.76, 2.4, 0.6);
 }
+// Irregular broadleaf silhouettes shared across the avenue.
+let crown = new T.IcosahedronGeometry(.72, 1),
+  pos = crown.attributes.position;
+for (let i = 0; i < pos.count; i++) {
+  let x = pos.getX(i),
+    y = pos.getY(i),
+    z = pos.getZ(i),
+    n = 1 + 0.18 * Math.sin(84 * x + 21 * z + 61 * y);
+  pos.setXYZ(i, x * n, y * n, z * n);
+}
+crown.computeVertexNormals();
+let canopy = new T.InstancedMesh(
+  crown,
+  new T.MeshStandardMaterial({ roughness: 1 }),
+  crowns.length,
+);
+crowns.forEach((m, i) => {
+  canopy.setMatrixAt(i, m);
+  canopy.setColorAt(
+    i,
+    new T.Color(pick([0x334c22, 0x526d2e, 0x6c8334, 0x3c602b, 0x718548])),
+  );
+});
+canopy.castShadow = canopy.receiveShadow = true;
+scene.add(canopy)
+// Clustered leaf cards cast broken shadows instead of a single solid canopy.
+const foliage=document.createElement("canvas");foliage.width=foliage.height=256
+const brush=foliage.getContext("2d")!
+for(let j=0;j<48;j++){
+ let a=Math.random()*6.283,r=Math.sqrt(Math.random())*95,x=128+Math.cos(a)*r,y=128+Math.sin(a)*r
+ for(let k=0;k<42;k++){
+ let l=Math.random()*6.283,d=Math.random()*28
+ brush.fillStyle="hsl("+(76+Math.random()*24)+", "+(32+Math.random()*24)+"%, "+(20+Math.random()*28)+"%)"
+ brush.beginPath();brush.ellipse(x+Math.cos(l)*d,y+Math.sin(l)*d,3+Math.random()*4,1.5+Math.random()*2.5,l,0,Math.PI*2);brush.fill()
+ }}
+const leafmap=new T.CanvasTexture(foliage);leafmap.colorSpace=T.SRGBColorSpace
+const leaves=new T.InstancedMesh(new T.PlaneGeometry(2.65,2.6),new T.MeshLambertMaterial({map:leafmap,alphaTest:.39,side:T.DoubleSide}),crowns.length*3)
+crowns.forEach((m,i)=>{for(let j=0;j<3;j++)leaves.setMatrixAt(i*3+j,m.clone().multiply(new T.Matrix4().makeRotationY(1.047*j)).multiply(new T.Matrix4().makeRotationX(.4+Math.random()*.57)))})
+leaves.castShadow=leaves.receiveShadow=true;scene.add(leaves)
+export function preset(q:number){
+leaves.visible=q>0;leaves.castShadow=q>=2
+canopy.scale.setScalar(1)
+const size=[512,1024,2048,3072][q];sun.shadow.mapSize.set(size,size)
+if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
+camera.far=[95,140,200,245][q]
+}
+for(let i=0;i<12;i++){
+let x=55+Math.random()*17,z=-73-i*2
+box(city,0x63482d,x,3,z,.45,6,.48)
+for(let j=0;j<12;j++)box(city,pick([0x445e2e,0x668332,0x374e2b]),x+Math.random()*5-2.5,5+Math.random()*5,z+Math.random()*5-2.5,4,4,4,leaf)
+}
+
+// Campus lawn and tower, with recessed bays and continuous fins.
+box(city, 0x617342, 44, 0.015, -75, 68, 0.15, 78);
+let tower = group(city, 43, 0, -86);
+tower.rotation.y = -0.26;
+box(tower, 0xe0dfd7, -8, 11, 0, 16, 22, 23);
+for (let bay = -4; bay <= 4; bay++) {
+  for (let f = 0; f < 6; f++) {
+    box(tower, 0x31444c, 0.05, 1.75 + 3.4 * f, bay * 2.5, 0.16, 2.31, 2.32);
+    box(tower, steel, 0.18, 1.75 + 3.4 * f, bay * 2.5, 0.07, 2.31, 0.054);
+    box(tower, 0x56666a, -3, 1.7 + 3.4 * f, 11.54, 1.86, 1.81, 0.1);
+  }
+  box(tower, white, 0.52, 10.3, bay * 2.5 - 1.2, 1.36, 20.6, 0.31);
+}
+for (let f = 1; f <= 6; f++)
+  for (let j = 1; j < 5; j++)
+    box(tower, 0x40505c, -3 - j * 2.56, f * 3.32, 11.6, 1.36, 0.54, 0.12);
+let wing = group(city, 63, 0, -41);
+wing.rotation.y = -0.156;
+box(wing, 0x746860, -6, 7.5, 0, 12, 15, 35);
+for (let j = -5; j <= 5; j++) {
+  for (let f = 0; f < 4; f++) {
+    box(wing, 0x202f3d, 0.07, 2.1 + f * 3.55, j * 3.05, 0.18, 2.61, 2.19);
+    box(wing, 0xe8dfd2, 0.28, 3.69 + f * 3.55, j * 3.05, 0.54, 0.91, 2.5);
+  }
+  box(wing, 0x897a70, 0.42, 7.5, j * 3.05 + 1.48, 0.89, 15, 0.84);
+}
+for (let i = 0; i < 5; i++) {
+  box(wing, 0x746961, 0.79, 7.5, 6 + i * 2, 1.19, 15, 2);
+  for (let k = 0; k < 56; k++)
+    box(wing, 0x584e46, 1.397, 0.17 + k * 0.262, 6 + i * 2, 0.019, 0.018, 2);
+}
 let gate = group(city, 79.7, 0, -74.7);
 gate.rotation.y = -0.36;
+box(gate, 0x998f83, -9, 0.079, 0, 48, 0.09, 10);
+for (let s of [-1, 1]) {
+  for (let i = 0; i < 12; i++) {
+    let t = group(gate, -2.2 * i, 0, s * 5.24);
+    box(t, 0xe6ddcd, 0, 0.18, 0, 2.2, 0.27, 0.35);
+    oval(t, 0x48642a, 0, 0.54, s * 0.55, 2.7, 1.19, 1.16);
+  }
+}
+let booth = group(gate, 2, 0, -8.4);
+box(booth, 0xe8d9bd, 0, 1.39, 0, 3.46, 2.78, 3.4);
+box(booth, 0x293d47, 0, 1.96, 0, 3.51, 1.29, 3.46);
+for (let s of [-1, 1])
+  for (let k of [-1, 0, 1])
+    box(booth, white, s * 1.77, 1.96, 1.63 * k, 0.11, 1.32, 0.1);
+box(booth, 0xad4936, 0, 2.96, 0, 4.3, 0.32, 4.3);
+label(booth, "SECURITY", 1.77, 1, 0, 2.48, 0.53);
+for (let i = 0; i < 10; i++)
+  box(
+    gate,
+    i % 2 ? white : 0xce4235,
+    -1.7,
+    1.06,
+    -4 + i * 0.45,
+    0.098,
+    0.108,
+    0.45,
+  );
+
 for (let s of [-1, 1]) {
   box(gate, 0x943f30, 0, 2.8, s * 6.7, 2, 5.6, 1.4);
   box(gate, white, 0, 5.68, s * 6.7, 2.4, 0.3, 1.9);
@@ -353,7 +494,7 @@ for (let z of [-49, -52, -59]) {
     new T.CylinderGeometry(0.096, 0.127, 0.115, 12),
   );
 }
-let sign = group(city, road(-64) - 7.6, 0, -64);
+let sign = group(city, road(-84) - 7.6, 0, -84);
 box(sign, steel, 0, 1.55, 0, 0.082, 3.1, 0.082);
 box(sign, 0x164e38, 0, 3.1, 0, 0.1, 0.94, 3.5);
 label(sign, "ಬುಲ್ ಟೆಂಪಲ್ ರಸ್ತೆ", 0.061, 3.34, 0, 3.48, 0.44, "#115444", "#ffffff");

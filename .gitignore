@@ -20,3 +20,4 @@ secrets*
 playwright-report/
 test-results/
 .vercel
+references/

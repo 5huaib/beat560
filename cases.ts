@@ -7,9 +7,10 @@ export const rules = [
   ["Licence expired", 500],
   ["RC missing", 0],
   ["Insurance expired", 350],
-  ["PUC expired", 100],
+  ["PUC missing", 100],
   ["RC mismatch", 0],
   ["Phone in use", 250],
+  ["Wrong side", 400],
 ] as const;
 export const docs = [
   "Identity",
@@ -20,9 +21,10 @@ export const docs = [
   "PUC",
   "History",
 ];
-export function record(level: number) {
+export function record(level: number, wrong = false) {
   let issues: number[] = [];
-  if (Math.random() < 0.42) {
+  if (wrong) issues.push(10);
+  if (Math.random() < 0.56) {
     issues.push(pick([0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]));
     if (level && Math.random() < 0.55) issues.push(pick([0, 2, 4, 6, 7]));
   }
@@ -77,7 +79,7 @@ export function record(level: number) {
         ? "Registration unavailable"
         : model + " · " + (has(8) ? "FX 00000" : plate) + " · Valid to 2031",
       valid(6),
-      valid(7),
+      has(7) ? "No PUC certificate" : valid(7),
       pending
         ? pending + " unpaid parking notices · " + pending * 120 + " credits"
         : "No unpaid notices",
