@@ -1,4 +1,6 @@
+import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
+await mkdir("test-results", { recursive: true });
 let b = await chromium.launch({
   channel: "chrome",
   args: ["--enable-unsafe-swiftshader"],
@@ -12,7 +14,7 @@ try {
   await p.goto(process.env.GAME_URL || "http://127.0.0.1:5173");
   let shot = async (n) => {
     await p.waitForTimeout(1000);
-    await p.screenshot({ path: n + ".jpg", quality: 90 });
+    await p.screenshot({ path: "test-results/" + n + ".jpg", quality: 90 });
   };
   let click = (id) =>
     p.locator('[data-id="' + id + '"]').click({ timeout: 6000 });

@@ -10,3 +10,6 @@ dist
 *.zip
 .env*
 references
+
+/assets/human.obj
+/test-results/

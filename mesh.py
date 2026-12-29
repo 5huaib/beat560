@@ -1,7 +1,7 @@
 # Convert the CC0 MakeHuman basemesh head into compact local geometry.
 import json
 vertices=[];faces=[];ids={};points=[];body=False
-for line in open("references/human.obj"):
+for line in open("assets/human.obj"):
  if line.startswith("v "):vertices.append([float(i) for i in line.split()[1:]])
  if line.startswith('g '):body=line.strip()=='g body'
  if line.startswith('f ') and body:
