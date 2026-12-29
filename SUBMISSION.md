@@ -20,7 +20,7 @@ Independent fictional entertainment. No official endorsement or affiliation with
 
 ## Controls and credits
 
-Use desktop WebGL 2. Drag to look, scroll to focus, click an approaching bike or use Space twice to select and stop. Request documents, mark findings and decide. Esc pauses. Restart from the report.
+Use desktop WebGL 2. Move the mouse to look, use L to lock or drag when unlocked, scroll to focus, click an approaching bike or use Space twice to select and stop. Request documents, mark findings and decide. Esc pauses. Restart from the report.
 
 The creator supplied the original concept, scope and direction. OpenAI Codex assisted with TypeScript, Three.js geometry, Vite setup, local Web Audio synthesis, UI, scenario logic, QA and deployment. The exact parent model variant was unavailable. No live AI is required during play. See README for open map data, historical photo reference and licenses.
 

@@ -26,6 +26,51 @@ const colors = [
 import { person } from "./people";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 const curved = new RoundedBoxGeometry(1, 1, 1, 3, 0.16);
+// Cross sections of the bonnet, cabin and boot in metres.
+function shell(sections: number[][]) {
+  const positions: number[] = [],
+    indices: number[] = [];
+  sections.forEach(([z, w, y, top, roof], j) => {
+    let row = [
+      [-w, y],
+      [-w, top - 0.09],
+      [-roof, top],
+      [0, top + 0.025],
+      [roof, top],
+      [w, top - 0.09],
+      [w, y],
+      [0, y],
+    ];
+    row.forEach(([x, h], i) => {
+      positions.push(x, h, z);
+      if (j) {
+        let a = (j - 1) * 8 + i,
+          b = (j - 1) * 8 + ((i + 1) % 8);
+        indices.push(a, a + 8, b, b, a + 8, b + 8);
+      }
+    });
+  });
+  let geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+const bonnet = shell([
+  [-1.98, 0.73, 0.36, 0.8, 0.63],
+  [-1.79, 0.869, 0.29, 1.02, 0.75],
+  [-1.36, 0.902, 0.269, 1.04, 0.813],
+  [0.94, 0.9, 0.269, 0.953, 0.82],
+  [1.72, 0.85, 0.31, 0.869, 0.72],
+  [1.981, 0.72, 0.36, 0.728, 0.665],
+]);
+const cabin = shell([
+  [-1.58, 0.732, 0.918, 1.049, 0.664],
+  [-0.901, 0.792, 0.96, 1.434, 0.664],
+  [-0.68, 0.792, 0.94, 1.491, 0.641],
+  [0.314, 0.797, 0.913, 1.474, 0.634],
+  [1.18, 0.795, 0.889, 1.002, 0.704],
+]);
 function vehicle(bike: boolean, auto: boolean, r: ReturnType<typeof record>) {
   let g = group(scene),
     body = group(g),
@@ -36,7 +81,7 @@ function vehicle(bike: boolean, auto: boolean, r: ReturnType<typeof record>) {
     for (let side of bike ? [0] : [-1, 1]) {
       let w = group(
         g,
-        side * (auto ? 0.55 : 0.76),
+        side * (auto ? 0.55 : 0.815),
         0.315,
         s * (bike ? 0.69 : auto ? 0.88 : 1.24),
       );
@@ -141,49 +186,81 @@ function vehicle(bike: boolean, auto: boolean, r: ReturnType<typeof record>) {
   } else {
     let w = auto ? 1.36 : 1.79,
       l = auto ? 2.55 : 3.95;
-    box(body, auto ? 0x148557 : c, 0, 0.64, 0, w, 0.74, l, curved);
-    box(
-      body,
-      0x263f50,
-      0,
-      1.26,
-      auto ? 0.08 : -0.18,
-      w - 0.14,
-      auto ? 0.82 : 0.59,
-      l - 1.19,
-      curved,
-    );
-    box(
-      body,
-      auto ? 0xffae1d : c,
-      0,
-      auto ? 1.74 : 1.59,
-      auto ? 0.08 : -0.18,
-      w - 0.06,
-      0.16,
-      l - 1.1,
-      curved,
-    );
-    for (let s of [-1, 1]) {
-      for (let i of [-1, 0, 1])
+    if (!auto) {
+      box(body, c, 0, 0, 0, 1, 1, 1, bonnet);
+      box(body, 0x2f4451, 0, 0, 0, 1, 1, 1, cabin);
+      box(body, c, 0, 1.486, -0.209, 1.363, 0.072, 1.143, curved);
+      for (let side of [-1, 1]) {
+        box(body, c, side * 0.785, 1.195, -0.2, 0.06, 0.488, 0.085);
+        box(body, c, side * 0.77, 1.171, 0.79, 0.078, 0.735, 0.077).rotation.x =
+          -1.067;
         box(
           body,
-          auto ? 0xffb21e : c,
-          s * (w / 2 - 0.07),
-          1.28,
-          (auto ? 0.08 : -0.18) + (i * (l - 1.24)) / 2,
-          0.08,
-          0.77,
-          0.09,
-        );
-      box(body, 0xfff1c7, s * w * 0.31, 0.78, l / 2, 0.32, 0.16, 0.05);
+          c,
+          side * 0.753,
+          1.24,
+          -1.139,
+          0.125,
+          0.71,
+          0.142,
+        ).rotation.x = 0.958;
+        box(body, c, 0, 0.546, side * 1.959, 1.49, 0.408, 0.075, curved);
+      }
+    } else {
+      box(body, auto ? 0x148557 : c, 0, 0.64, 0, w, 0.74, l, curved);
+      box(
+        body,
+        0x263f50,
+        0,
+        1.26,
+        auto ? 0.08 : -0.18,
+        w - 0.14,
+        auto ? 0.82 : 0.59,
+        l - 1.19,
+        curved,
+      );
+      box(
+        body,
+        auto ? 0xffae1d : c,
+        0,
+        auto ? 1.74 : 1.59,
+        auto ? 0.08 : -0.18,
+        w - 0.06,
+        0.16,
+        l - 1.1,
+        curved,
+      );
+    }
+    for (let s of [-1, 1]) {
+      if (auto)
+        for (let i of [-1, 0, 1])
+          box(
+            body,
+            auto ? 0xffb21e : c,
+            s * (w / 2 - 0.07),
+            1.28,
+            (auto ? 0.08 : -0.18) + (i * (l - 1.24)) / 2,
+            0.08,
+            0.77,
+            0.09,
+          );
+      box(
+        body,
+        0xfff1c7,
+        s * w * 0.31,
+        auto ? 0.78 : 0.692,
+        l / 2,
+        0.32,
+        0.16,
+        0.05,
+      );
       box(body, 0xc61c1d, s * w * 0.31, 0.78, -l / 2, 0.31, 0.19, 0.05);
       box(body, dark, s * w * 0.52, 1.14, 0.75, 0.2, 0.12, 0.22);
     }
     for (let s of [-1, 1]) {
       box(body, steel, 0, 0.38, (s * l) / 2, w * 0.94, 0.09, 0.09);
       for (let i of [-1, 1]) {
-        box(body, steel, s * w * 0.502, 0.92, i * 0.61, 0.035, 0.049, 0.22);
+        box(body, steel, s * w * 0.502, 0.84, i * 0.61, 0.035, 0.049, 0.22);
         oval(
           body,
           dark,
@@ -201,10 +278,17 @@ function vehicle(bike: boolean, auto: boolean, r: ReturnType<typeof record>) {
       box(body, 0xf2ad21, 0, 1.02, 0, w + 0.02, 0.19, l + 0.01);
       label(body, "AUTO", 0, 1.87, 0.39, 0.52, 0.17, "#fdc227", "#111", 0);
     } else {
-      box(body, c, 0, 1.28, 1.22, w - 0.13, 0.09, 0.25).rotation.x = 0.99;
-      for (let s of [-1, 1])
-        box(body, c, s * 0.822, 1.27, 1.26, 0.07, 0.75, 0.09).rotation.x =
-          -0.47;
+      for (let i = 0; i < 4; i++)
+        box(
+          body,
+          steel,
+          0,
+          0.503 + i * 0.053,
+          l / 2 + 0.031,
+          0.58,
+          0.012,
+          0.022,
+        );
     }
     box(body, dark, 0, 0.58, l / 2, 0.63, 0.25, 0.05);
     box(body, white, 0, 0.52, -l / 2, 0.46, 0.13, 0.05);

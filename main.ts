@@ -1,5 +1,5 @@
 import * as T from "three";
-import { preset,scene, camera, renderer, road } from "./world";
+import { preset, scene, camera, renderer, road } from "./world";
 import { update, traffic, type Rider } from "./traffic";
 import { rules, docs } from "./cases";
 import { audio, street, tone, volume, setVolume } from "./sound";
@@ -39,6 +39,8 @@ let seen = new Set<number>(),
   invoice = "",
   settled = false,
   holds = 0;
+const ledger: string[] = [];
+let crossing = 0;
 const levels = ["Low", "Medium", "High", "Ultra"];
 function lock() {
   if (!document.pointerLockElement && canvas.requestPointerLock)
@@ -144,7 +146,7 @@ function draw() {
   }
   if (page === "guide") {
     ui.innerHTML = modal(
-      `<small>Bull Temple Road / 05 min</small><h2>Checkpoint briefing</h2><p>L locks mouse · Drag to look. Scroll to focus. Click an approaching two-wheeler from either direction or press <b>Space</b> to target the nearest eligible rider. Signal STOP before they pass.</p><p>Check helmets, passengers, phone use and the front plate. Request each record, compare the plate to the RC and mark your findings. Check history separately.</p><p>Accuracy earns points. Repeated clean stops cost trust. Esc pauses.</p>${manual}<hr>${btn("start", "Go on duty", "gold")} ${btn("home", "Back")}`,
+      `<small>Bull Temple Road / 05 min</small><h2>Checkpoint briefing</h2><p>L locks mouse · Drag to look. Scroll to focus. Click an approaching two-wheeler from either direction or press <b>Space</b> to target the nearest eligible rider. Signal STOP before they pass.</p><p>Check helmets, passengers, direction, phone use and the front plate. Esc releases the cursor. Press L to lock again. Request each record, compare the plate to the RC and mark your findings. Check history separately.</p><p>Accuracy earns points. Repeated clean stops cost trust. Esc pauses.</p>${manual}<hr>${btn("start", "Go on duty", "gold")} ${btn("home", "Back")}`,
     );
     return;
   }
@@ -152,7 +154,7 @@ function draw() {
     let best = Math.max(score, Number(localStorage.beatBest || 0));
     localStorage.beatBest = best;
     ui.innerHTML = modal(
-      `<small>Shift complete • Basavanagudi</small><h2>${score >= 400 && integrity >= 90 ? "Outstanding" : score >= 180 ? "Steady service" : "In training"}</h2><strong>${score} pts · Best ${best}</strong><hr>Inspections ${count} · Correct releases ${released}<br>Vigilance ${correct} found / ${missed} missed<br>Incorrect decisions ${errors} · Challans ${tickets} · Seizures ${holds}<br>Accuracy ${count ? Math.round((100 * (count - errors)) / count) : 0}% · Safety ${safety} safe outcomes<br>Integrity ${integrity} · Public trust ${trust}<br>Efficient checks ${efficiency}<hr>${btn("restart", "New shift", "gold")} ${btn("home", "Menu")}`,
+      `<small>Shift complete • Basavanagudi</small><h2>${score >= 400 && integrity >= 90 ? "Outstanding" : score >= 180 ? "Steady service" : "In training"}</h2><strong>${score} pts · Best ${best}</strong><hr>Inspections ${count} · Correct releases ${released}<br>Vigilance ${correct} found / ${missed} missed<br>Incorrect decisions ${errors} · Challans ${tickets} · Seizures ${holds}<br>Accuracy ${count ? Math.round((100 * (count - errors)) / count) : 0}% · Safety ${safety} safe outcomes<br>Integrity ${integrity} · Public trust ${trust}<br>Efficient checks ${efficiency}<details><summary>Shift records · ${ledger.length}</summary>${ledger.join("<hr>") || "No transactions"}</details><hr>${btn("restart", "New shift", "gold")} ${btn("home", "Menu")}`,
     );
     return;
   }
@@ -237,6 +239,31 @@ function finish(action: string) {
   if (action === "Impound") holds++;
   let fine = [...flags].reduce((a, i) => a + rules[i][1], 0);
   feedback = `<small>Case ${count} · ${ok ? "Correct decision" : "Review decision"}</small><h2>${delta > 0 ? "+" : ""}${delta} points</h2><p>${r.issues.map((i) => rules[i][0]).join(", ") || "No current violations"}. Expected <b>${r.answer}</b>. ${r.has(8) ? "The supervisor must confirm a different registration before a hold." : r.has(5) ? "A missing record needs supervisor review." : r.answer === "Release" ? "Previous notices alone do not justify a new penalty." : r.answer === "Warn" ? "PUC alone qualifies for a warning." : "Record all current offences on one ticket."}</p><p>${hit} found · ${lost} missed · ${wrong} unsupported. ${full ? "All checks complete." : 7 - seen.size + " checks skipped."} ${clean > 1 ? "Repeated clean stops reduce trust." : ""} ${r.bribe ? ethics || "Offer went unreported." : ""}</p>${action === "Challan" ? "<p>SIM-C" + ++tickets + " · " + fine + " credits issued · " + (settled ? "Paid · SIM-R" + count + " · " + (fine + 120 * r.pending) + " credits cleared" : "Outstanding · " + (fine + 120 * r.pending) + " credits") + " · Released</p>" : action === "Impound" ? "<b>Vehicle seized · SIM-H" + holds + "</b>" : ""}${manual}<hr>`;
+  if (action === "Challan") {
+    ledger.push(
+      "SIM-C" +
+        tickets +
+        " · " +
+        r.plate +
+        " · " +
+        [...flags].map((i) => rules[i][0]).join(", ") +
+        " · New " +
+        fine +
+        " · Previous " +
+        120 * r.pending +
+        " · " +
+        (settled ? "Paid" : "Outstanding") +
+        " " +
+        (fine + 120 * r.pending),
+    );
+    if (settled) {
+      r.pending = 0;
+      r.cards[6] = "Balance cleared";
+      tone(880, 0.25, 1100);
+    }
+  }
+  if (action === "Impound")
+    ledger.push("SIM-H" + holds + " · " + r.plate + " · Supervisor hold");
   v.mode = action === "Impound" ? "tow" : "drive";
   v.speed = 0;
   selected = undefined;
@@ -285,6 +312,7 @@ ui.onclick = (e) => {
     paused = false;
     left = 300;
     holds = 0;
+    ledger.length = 0;
     invoice = "";
     score =
       count =
@@ -316,6 +344,7 @@ ui.onclick = (e) => {
       " · " +
       selected!.r.pending * 120 +
       " credits paid</b></p>";
+    ledger.push(receipt);
     selected!.r.pending = 0;
     selected!.r.cards[6] = "Balance cleared";
     tone(880, 0.3, 1260);
@@ -397,7 +426,7 @@ canvas.onpointerdown = (e) => {
   moved = 0;
   if (!document.pointerLockElement) canvas.setPointerCapture(e.pointerId);
 };
-canvas.onpointermove = (e) => {
+canvas.onmousemove = (e) => {
   if (
     (drag || document.pointerLockElement === canvas) &&
     !paused &&
@@ -451,7 +480,8 @@ canvas.onpointerup = (e) => {
   if (chosen && eligible(chosen)) select(chosen);
 };
 function resize() {
-  preset(quality);camera.aspect = innerWidth / innerHeight;
+  preset(quality);
+  camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(
     [0.72, 1, Math.min(devicePixelRatio, 1.5), Math.min(devicePixelRatio, 2)][
@@ -512,20 +542,29 @@ function frame(now: number) {
       tone(320, 0.3, 85);
       draw();
     }
-    street(Math.min(...traffic.map((v) => Math.abs(v.z + 53))));
+    street(
+      Math.min(
+        ...traffic
+          .filter((v) => v.bike && v.mode === "drive")
+          .map((v) => Math.abs(v.z + 53)),
+      ),
+      Math.min(
+        ...traffic.filter((v) => !v.bike).map((v) => Math.abs(v.z + 53)),
+      ),
+    );
     if (Math.random() < dt * 0.06) tone(415, 0.28, 390);
   }
   camera.position.set(road(-53) + 7.55, 1.79, -53);
-  if (
+  const across =
     selected &&
     selected.lane < 0 &&
     !selected.r.has(10) &&
     selected.mode !== "drive"
-  ) {
-    let f = selected.time;
-    camera.position.x -= 15.1 * f * f * (3 - 2 * f);
-    camera.position.y += Math.sin(f * Math.PI) * 2.5;
-  }
+      ? selected.time
+      : 0;
+  crossing += T.MathUtils.clamp(across - crossing, -dt * 1.35, dt * 1.35);
+  camera.position.x -= 15.1 * crossing * crossing * (3 - 2 * crossing);
+  camera.position.y += Math.sin(crossing * Math.PI) * 2.3;
   let y = live ? yaw : 1.12 + 0.08 * Math.sin(elapsed * 0.2),
     p = live ? pitch : 0.015;
   if (selected) {

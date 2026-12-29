@@ -108,11 +108,15 @@ export function person(
     let raised = phone && s === 1;
     let elbow: Point = raised
       ? [0.32, 0.258, 0.09]
-      : [s * 0.246, seat&&!passenger?.245:.176, seat && !passenger ? 0.189 : 0];
+      : [
+          s * 0.246,
+          seat && !passenger ? 0.245 : 0.176,
+          seat && !passenger ? 0.189 : 0,
+        ];
     let hand: Point = raised
       ? [0.202, 0.642, 0.05]
       : seat
-        ? [s * 0.263, passenger?.045:.282, passenger ? 0.238 : 0.421]
+        ? [s * 0.263, passenger ? 0.045 : 0.282, passenger ? 0.238 : 0.421]
         : [s * 0.237, -0.104, 0.066];
     limb(upper, shirt, [s * 0.182, 0.415, 0.005], elbow, 0.081, 0.058);
     limb(upper, skin, elbow, hand, 0.05, 0.035);

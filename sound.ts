@@ -5,6 +5,7 @@ export function setVolume(n: number) {
   localStorage.beatVolume = n;
   if (master) master.gain.value = n;
 }
+let car: OscillatorNode, carGain: GainNode, bikeGain: GainNode;
 export function audio() {
   if (ctx) {
     ctx.resume();
@@ -22,6 +23,15 @@ export function audio() {
   engine.frequency.value = 70;
   engine.connect(gain);
   engine.start();
+  bikeGain = gain;
+  carGain = ctx.createGain();
+  carGain.gain.value = 0.023;
+  carGain.connect(master);
+  car = ctx.createOscillator();
+  car.type = "sine";
+  car.frequency.value = 53;
+  car.connect(carGain);
+  car.start();
   let noise = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate),
     a = noise.getChannelData(0);
   for (let i = 1; i < a.length; i++)
@@ -32,8 +42,19 @@ export function audio() {
   src.connect(gain);
   src.start();
 }
-export function street(distance: number) {
-  if (engine) engine.frequency.value = 52 + 60 / (1 + distance * 0.24);
+export function street(distance: number, carDistance: number) {
+  if (!engine) return;
+  let t = ctx.currentTime,
+    near = 1 / (1 + distance * 0.21),
+    c = 1 / (1 + carDistance * 0.18);
+  engine.frequency.setTargetAtTime(
+    69 + 72 * near + Math.sin(t * 8) * 3,
+    t,
+    0.09,
+  );
+  bikeGain.gain.setTargetAtTime(0.029 + 0.051 * near, t, 0.1);
+  car.frequency.setTargetAtTime(39 + 22 * c, t, 0.18);
+  carGain.gain.setTargetAtTime(0.01 + 0.082 * c, t, 0.15);
 }
 export function tone(f = 580, d = 0.08, to = f) {
   if (!ctx) return;

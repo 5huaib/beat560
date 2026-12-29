@@ -1,6 +1,8 @@
 node_modules
 dist
-*.jpg
+/menu.jpg
+/check.jpg
+/patrol.jpg
 *.osm
 *.md
 *.mjs

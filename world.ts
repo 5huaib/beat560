@@ -181,6 +181,12 @@ for (let z = -256; z < 152; z += 2) {
   box(g, 0xe1b551, 0, 0.01, 0, 0.11, 0.02, 2.8);
   for (let s of [-1, 1]) {
     box(g, 0xc6bba8, 8.62 * s, 0.03, 0, 3.25, 0.25, 2.82);
+    if (Math.abs(z + 53) < 68) {
+      box(g, 0x817871, 8.62 * s, 0.16, 0, 3.22, 0.012, 0.026);
+      box(g, 0x998e80, 8.62 * s, 0.16, 1, 3.22, 0.012, 0.022);
+      for (let d of [7.86, 8.66, 9.46])
+        box(g, 0x948979, d * s, 0.16, 0, 0.024, 0.012, 2.18);
+    }
     for (let j of [-0.5, 0.5])
       box(g, j > 0 ? white : dark, 7 * s, 0.06, j, 0.18, 0.22, 1.03);
     if (z % 6 === 0) box(g, white, 3.5 * s, 0.014, 0, 0.11, 0.02, 2);
@@ -221,6 +227,24 @@ for (let a of blocks) {
     a.length < 4
   )
     continue;
+  const floors = pick([2, 3, 4, 5]);
+  for (let j = 1; j < a.length; j++) {
+    const [x, z] = a[j - 1],
+      [u, v] = a[j],
+      len = Math.hypot(x - u, z - v);
+    if (len < 3 || len > 90 || Math.hypot(x - 100, z + 53) > 110) continue;
+    let wall = group(city, (x + u) / 2, 0, (z + v) / 2);
+    wall.rotation.y = Math.atan2(x - u, z - v);
+    for (let f = 0; f < floors; f++) {
+      box(wall, 0xe6dfd0, 0, 3.2 * f + 3.12, 0, 0.54, 0.16, len);
+      for (let k = 1.6; k < len - 0.8; k += 3.05) {
+        let col = pick([0x2a3d45, 0x415561, 0x4b6069]);
+        box(wall, col, 0, 3.2 * f + 1.71, k - len / 2, 0.156, 1.75, 1.54);
+        box(wall, 0x98a39f, 0, 3.2 * f + 1.71, k - len / 2, 0.192, 1.77, 0.068);
+        box(wall, white, 0, 3.2 * f + 2.65, k - len / 2, 0.64, 0.12, 1.94);
+      }
+    }
+  }
   let shape = new T.Shape(a.map(([x, z]) => new T.Vector2(x, -z)));
   box(
     city,
@@ -232,7 +256,7 @@ for (let a of blocks) {
     1,
     1,
     new T.ExtrudeGeometry(shape, {
-      depth: 6 + Math.random() * 12,
+      depth: floors * 3.2,
       bevelEnabled: false,
     }),
   ).rotation.x = -Math.PI / 2;
@@ -300,7 +324,7 @@ for (let z = -245; z < 144; z += 3) {
   box(g, 0xf1d8ac, 0, 1, 0, 0.76, 2.4, 0.6);
 }
 // Irregular broadleaf silhouettes shared across the avenue.
-let crown = new T.IcosahedronGeometry(.72, 1),
+let crown = new T.IcosahedronGeometry(0.72, 1),
   pos = crown.attributes.position;
 for (let i = 0; i < pos.count; i++) {
   let x = pos.getX(i),
@@ -323,32 +347,91 @@ crowns.forEach((m, i) => {
   );
 });
 canopy.castShadow = canopy.receiveShadow = true;
-scene.add(canopy)
+scene.add(canopy);
 // Clustered leaf cards cast broken shadows instead of a single solid canopy.
-const foliage=document.createElement("canvas");foliage.width=foliage.height=256
-const brush=foliage.getContext("2d")!
-for(let j=0;j<48;j++){
- let a=Math.random()*6.283,r=Math.sqrt(Math.random())*95,x=128+Math.cos(a)*r,y=128+Math.sin(a)*r
- for(let k=0;k<42;k++){
- let l=Math.random()*6.283,d=Math.random()*28
- brush.fillStyle="hsl("+(76+Math.random()*24)+", "+(32+Math.random()*24)+"%, "+(20+Math.random()*28)+"%)"
- brush.beginPath();brush.ellipse(x+Math.cos(l)*d,y+Math.sin(l)*d,3+Math.random()*4,1.5+Math.random()*2.5,l,0,Math.PI*2);brush.fill()
- }}
-const leafmap=new T.CanvasTexture(foliage);leafmap.colorSpace=T.SRGBColorSpace
-const leaves=new T.InstancedMesh(new T.PlaneGeometry(2.65,2.6),new T.MeshLambertMaterial({map:leafmap,alphaTest:.39,side:T.DoubleSide}),crowns.length*3)
-crowns.forEach((m,i)=>{for(let j=0;j<3;j++)leaves.setMatrixAt(i*3+j,m.clone().multiply(new T.Matrix4().makeRotationY(1.047*j)).multiply(new T.Matrix4().makeRotationX(.4+Math.random()*.57)))})
-leaves.castShadow=leaves.receiveShadow=true;scene.add(leaves)
-export function preset(q:number){
-leaves.visible=q>0;leaves.castShadow=q>=2
-canopy.scale.setScalar(1)
-const size=[512,1024,2048,3072][q];sun.shadow.mapSize.set(size,size)
-if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
-camera.far=[95,140,200,245][q]
+const foliage = document.createElement("canvas");
+foliage.width = foliage.height = 256;
+const brush = foliage.getContext("2d")!;
+for (let j = 0; j < 48; j++) {
+  let a = Math.random() * 6.283,
+    r = Math.sqrt(Math.random()) * 95,
+    x = 128 + Math.cos(a) * r,
+    y = 128 + Math.sin(a) * r;
+  for (let k = 0; k < 42; k++) {
+    let l = Math.random() * 6.283,
+      d = Math.random() * 28;
+    brush.fillStyle =
+      "hsl(" +
+      (76 + Math.random() * 24) +
+      ", " +
+      (32 + Math.random() * 24) +
+      "%, " +
+      (20 + Math.random() * 28) +
+      "%)";
+    brush.beginPath();
+    brush.ellipse(
+      x + Math.cos(l) * d,
+      y + Math.sin(l) * d,
+      3 + Math.random() * 4,
+      1.5 + Math.random() * 2.5,
+      l,
+      0,
+      Math.PI * 2,
+    );
+    brush.fill();
+  }
 }
-for(let i=0;i<12;i++){
-let x=55+Math.random()*17,z=-73-i*2
-box(city,0x63482d,x,3,z,.45,6,.48)
-for(let j=0;j<12;j++)box(city,pick([0x445e2e,0x668332,0x374e2b]),x+Math.random()*5-2.5,5+Math.random()*5,z+Math.random()*5-2.5,4,4,4,leaf)
+const leafmap = new T.CanvasTexture(foliage);
+leafmap.colorSpace = T.SRGBColorSpace;
+const leaves = new T.InstancedMesh(
+  new T.PlaneGeometry(2.65, 2.6),
+  new T.MeshLambertMaterial({
+    map: leafmap,
+    alphaTest: 0.39,
+    side: T.DoubleSide,
+  }),
+  crowns.length * 3,
+);
+crowns.forEach((m, i) => {
+  for (let j = 0; j < 3; j++)
+    leaves.setMatrixAt(
+      i * 3 + j,
+      m
+        .clone()
+        .multiply(new T.Matrix4().makeRotationY(1.047 * j))
+        .multiply(new T.Matrix4().makeRotationX(0.4 + Math.random() * 0.57)),
+    );
+});
+leaves.castShadow = leaves.receiveShadow = true;
+scene.add(leaves);
+export function preset(q: number) {
+  leaves.visible = q > 0;
+  leaves.castShadow = q >= 2;
+  canopy.scale.setScalar(1);
+  const size = [512, 1024, 2048, 3072][q];
+  sun.shadow.mapSize.set(size, size);
+  if (sun.shadow.map) {
+    sun.shadow.map.dispose();
+    sun.shadow.map = null;
+  }
+  camera.far = [95, 140, 200, 245][q];
+}
+for (let i = 0; i < 12; i++) {
+  let x = 55 + Math.random() * 17,
+    z = -73 - i * 2;
+  box(city, 0x63482d, x, 3, z, 0.45, 6, 0.48);
+  for (let j = 0; j < 12; j++)
+    box(
+      city,
+      pick([0x445e2e, 0x668332, 0x374e2b]),
+      x + Math.random() * 5 - 2.5,
+      5 + Math.random() * 5,
+      z + Math.random() * 5 - 2.5,
+      4,
+      4,
+      4,
+      leaf,
+    );
 }
 
 // Campus lawn and tower, with recessed bays and continuous fins.
@@ -422,7 +505,7 @@ for (let s of [-1, 1]) {
 box(gate, 0x303437, 0, 5.1, 0, 1.8, 1.9, 14);
 label(gate, "B.M.S. COLLEGE OF ENGINEERING", 1, 4.8, 0, 13.7, 1.05, "#252e31");
 label(gate, "ಬಿ. ಎಂ. ಎಸ್. ಇಂಜಿನಿಯರಿಂಗ್ ಕಾಲೇಜು", 1, 5.63, 0, 13.7, 0.65, "#252e31");
-for (let z of [-51, -44]) {
+for (let z of [-47, -44]) {
   let x = road(z) + 6;
   for (let i of [-1, 1]) box(city, 0xf1ac29, x, 0.55, z + i, 0.08, 1.1, 0.09);
   box(city, 0xffb31e, x, 0.76, z, 0.12, 0.6, 2.2);
