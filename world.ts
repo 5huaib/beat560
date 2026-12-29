@@ -173,6 +173,17 @@ let asphalt = new T.MeshStandardMaterial({
   normalScale: new T.Vector2(0.63, 0.63),
   color: 0x999999,
 });
+const masonry = layer("mixed_brick_wall"),
+  stucco = layer("red_plaster_weathered");
+masonry.colorSpace = stucco.colorSpace = T.SRGBColorSpace;
+masonry.repeat.set(1.15, 0.84);
+stucco.repeat.set(0.72, 1.45);
+const brick = new T.MeshStandardMaterial({
+  map: masonry,
+  roughness: 0.94,
+  color: 0xc8b6a8,
+});
+const plaster = new T.MeshStandardMaterial({ map: stucco, roughness: 0.89 });
 const crowns: T.Matrix4[] = [];
 for (let z = -256; z < 152; z += 2) {
   let g = group(city, road(z), 0, z);
@@ -297,7 +308,49 @@ for (let z = -242; z < 142; z += 10) {
       }
     }
     if (s > 0) {
-      box(g, 0x913d2f, 1, 2.9, 0, 2, 0.18, 9);
+      const trim = pick([0x90392e, 0x30535b, 0x285443, 0x95432d]);
+      box(g, trim, 1, 2.9, 0, 2, 0.18, 9);
+      if (Math.abs(z + 55) < 83) {
+        box(g, 0x253237, 0.21, 1.3, 0, 0.36, 2.56, 1.84);
+        box(g, 0x563e31, 0.429, 1.32, 0, 0.084, 2.52, 1.64);
+        box(g, 0x455c64, 0.486, 1.69, 0, 0.041, 1.41, 1.4);
+        box(g, 0xd6ac60, 0.54, 1.18, 0.6, 0.09, 0.34, 0.035);
+        for (let k of [-1, 1]) {
+          box(g, 0xb3a599, 0.86, 0.212, k * 0.43, 1.42, 0.135, 0.86);
+          box(g, steel, 0.33, 1.45, 2.89 * k, 0.38, 2.12, 3.08);
+          for (let i = 0; i < 18; i++)
+            box(
+              g,
+              0x414f50,
+              0.525,
+              0.476 + i * 0.113,
+              2.89 * k,
+              0.043,
+              0.026,
+              3.12,
+            );
+          for (let i = 0; i < 4; i++)
+            box(g, white, 0.571, 0.46 + i * 0.5, 2.89 * k, 0.08, 0.084, 3.2);
+        }
+        for (let f = 1; f < floors; f++) {
+          box(g, 0xc9bdaa, 0.54, f * 3.2 - 0.073, 0, 1.18, 0.2, 9.62);
+          for (let i = -4; i <= 4; i += 2) {
+            box(g, 0x83563f, 0.64, f * 3.2 + 0.22, i, 0.32, 0.37, 0.39);
+            oval(g, 0x476536, 0.64, f * 3.2 + 0.51, i, 0.47, 0.52, 0.49);
+          }
+        }
+        for (let k = 0; k < 22; k++)
+          box(
+            g,
+            k % 2 ? trim : white,
+            2,
+            2.764,
+            k * 0.4 - 4.2,
+            0.12,
+            0.24,
+            0.403,
+          );
+      }
       label(
         g,
         pick([
@@ -319,7 +372,12 @@ for (let z = -245; z < 144; z += 3) {
   if (Math.abs(z + 71) < 7) continue;
   let g = group(city, road(z) - 13, 0, z);
   g.rotation.y = angle(z);
-  box(g, 0xbc7452, 0, 1, 0, 0.5, 2, 4.1);
+  box(g, Math.abs(z + 62) < 65 ? brick : 0xbc7452, 0, 1, 0, 0.5, 2, 4.1);
+  if (Math.abs(z + 62) < 60) {
+    for (let n = -6; n <= 6; n++)
+      box(g, 0x30332f, 0, 2.39, n * 0.254, 0.032, 0.69, 0.032);
+    for (let y of [2.22, 2.62]) box(g, 0x35352b, 0, y, 0, 0.047, 0.054, 3.3);
+  }
   box(g, white, 0, 2, 0, 0.65, 0.15, 4.1);
   box(g, 0xf1d8ac, 0, 1, 0, 0.76, 2.4, 0.6);
 }
@@ -461,7 +519,7 @@ for (let j = -5; j <= 5; j++) {
   box(wing, 0x897a70, 0.42, 7.5, j * 3.05 + 1.48, 0.89, 15, 0.84);
 }
 for (let i = 0; i < 5; i++) {
-  box(wing, 0x746961, 0.79, 7.5, 6 + i * 2, 1.19, 15, 2);
+  box(wing, brick, 0.79, 7.5, 6 + i * 2, 1.19, 15, 2);
   for (let k = 0; k < 56; k++)
     box(wing, 0x584e46, 1.397, 0.17 + k * 0.262, 6 + i * 2, 0.019, 0.018, 2);
 }
@@ -475,12 +533,35 @@ for (let s of [-1, 1]) {
     oval(t, 0x48642a, 0, 0.54, s * 0.55, 2.7, 1.19, 1.16);
   }
 }
+// Slatted gates, a pedestrian entrance and stepped masonry plinths.
+for (let side of [-1, 1]) {
+  for (let y of [0.22, 0.39, 3.94, 4.07])
+    box(gate, 0xe7d9be, 0, y, side * 6.7, 2.14, 0.102, 1.59);
+  for (let j = 0; j < 6; j++)
+    box(
+      gate,
+      0xf6d68b,
+      -0.044 - j * 0.57,
+      2.662,
+      side * 5.9,
+      0.066,
+      0.145,
+      0.066,
+    );
+  box(gate, 0x161e20, -1.64, 1.32, side * 5.9, 4.12, 0.068, 0.076).rotation.z =
+    0.538 * side;
+}
+box(gate, white, 0, 6.1, 0, 2.36, 0.219, 14.85);
+box(gate, 0x303337, 0, 6.27, 0, 2.51, 0.115, 15.04);
 let booth = group(gate, 2, 0, -8.4);
 box(booth, 0xe8d9bd, 0, 1.39, 0, 3.46, 2.78, 3.4);
 box(booth, 0x293d47, 0, 1.96, 0, 3.51, 1.29, 3.46);
 for (let s of [-1, 1])
   for (let k of [-1, 0, 1])
     box(booth, white, s * 1.77, 1.96, 1.63 * k, 0.11, 1.32, 0.1);
+box(booth, 0x263a40, 1.798, 1.27, -0.927, 0.108, 2.5, 1.02);
+box(booth, 0x91aeb1, 1.862, 1.774, -0.927, 0.051, 0.974, 0.797);
+box(booth, steel, 1.93, 1.108, -0.585, 0.071, 0.3, 0.059);
 box(booth, 0xad4936, 0, 2.96, 0, 4.3, 0.32, 4.3);
 label(booth, "SECURITY", 1.77, 1, 0, 2.48, 0.53);
 for (let i = 0; i < 10; i++)
@@ -496,7 +577,7 @@ for (let i = 0; i < 10; i++)
   );
 
 for (let s of [-1, 1]) {
-  box(gate, 0x943f30, 0, 2.8, s * 6.7, 2, 5.6, 1.4);
+  box(gate, plaster, 0, 2.8, s * 6.7, 2, 5.6, 1.4);
   box(gate, white, 0, 5.68, s * 6.7, 2.4, 0.3, 1.9);
   for (let i = 0; i < 13; i++)
     box(gate, dark, -i * 0.27, 1.3, s * 5.9, 0.1, 2.6, 0.12);
@@ -639,4 +720,23 @@ let surface = new T.Mesh(
 panels.forEach((m) => m.removeFromParent());
 surface.receiveShadow = true;
 scene.add(surface);
+const sky = new T.Mesh(
+  new T.SphereGeometry(1, 36, 22),
+  new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    vertexShader: `varying vec3 direction;void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec3 direction;void main(){vec3 d=normalize(direction);float h=max(d.y,0.);float light=pow(max(dot(d,normalize(vec3(41.,40.,-23.))),0.),36.);vec3 c=mix(vec3(.91,.844,.712),vec3(.19,.46,.79),smoothstep(-.04,.63,h));gl_FragColor=vec4(c+vec3(1.,.8,.51)*light*.73,1.);
+#include <colorspace_fragment>
+}`,
+  }),
+);
+sky.renderOrder = -5;
+sky.frustumCulled = false;
+sky.onBeforeRender = () => {
+  sky.position.copy(camera.position);
+  sky.scale.setScalar(camera.far * 0.92);
+  sky.updateMatrixWorld();
+};
+scene.add(sky);
 batch(city);

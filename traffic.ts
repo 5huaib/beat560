@@ -71,11 +71,51 @@ const cabin = shell([
   [0.314, 0.797, 0.913, 1.474, 0.634],
   [1.18, 0.795, 0.889, 1.002, 0.704],
 ]);
+const contact = document.createElement("canvas");
+contact.width = contact.height = 128;
+const ctx = contact.getContext("2d")!,
+  shade = ctx.createRadialGradient(64, 64, 12, 64, 64, 64);
+shade.addColorStop(0, "#000a");
+shade.addColorStop(0.59, "#0006");
+shade.addColorStop(1, "#0000");
+ctx.fillStyle = shade;
+ctx.fillRect(0, 0, 128, 128);
+const shadowMat = new T.MeshBasicMaterial({
+  transparent: true,
+  map: new T.CanvasTexture(contact),
+  depthWrite: false,
+});
+const shadowGeo = new T.PlaneGeometry(1, 1);
+const carGlass = new T.MeshStandardMaterial({
+  color: 0x172c3b,
+  roughness: 0.145,
+  metalness: 0.45,
+  envMapIntensity: 2.7,
+});
+const lacquer = new Map<number, T.MeshStandardMaterial>();
+function gloss(color: number) {
+  if (!lacquer.has(color))
+    lacquer.set(
+      color,
+      new T.MeshStandardMaterial({
+        color,
+        metalness: 0.34,
+        roughness: 0.224,
+        envMapIntensity: 2,
+      }),
+    );
+  return lacquer.get(color)!;
+}
 function vehicle(bike: boolean, auto: boolean, r: ReturnType<typeof record>) {
   let g = group(scene),
     body = group(g),
     c = pick(colors),
     wheels: T.Group[] = [];
+  const shadow = new T.Mesh(shadowGeo, shadowMat);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.034;
+  shadow.scale.set(bike ? 1.36 : 2.7, bike ? 2.85 : 5.35, 1);
+  g.add(shadow);
   let scooter = r.model.includes("scooter");
   for (let s of [-1, 1])
     for (let side of bike ? [0] : [-1, 1]) {
@@ -164,8 +204,58 @@ function vehicle(bike: boolean, auto: boolean, r: ReturnType<typeof record>) {
       oval(body, dark, 0.376 * s, 1.29, 0.52, 0.155, 0.091, 0.08);
     }
     box(body, steel, 0, 1.07, 0.49, 0.76, 0.046, 0.05);
-    oval(body, c, 0, 1.01, 0.59, 0.46, 0.36, 0.27);
-    oval(body, 0xffefb7, 0, 1.04, 0.68, 0.32, 0.22, 0.13);
+    oval(g, gloss(c), 0, 1.01, 0.59, 0.46, 0.36, 0.27);
+    if (!scooter) {
+      oval(body, steel, 0, 1.035, 0.667, 0.335, 0.259, 0.174);
+      for (let side of [-1, 1]) {
+        box(
+          body,
+          0x283037,
+          side * 0.16,
+          0.585,
+          0.087,
+          0.082,
+          0.065,
+          0.561,
+        ).rotation.x = 0.57;
+        box(
+          body,
+          c,
+          side * 0.137,
+          0.743,
+          0.217,
+          0.097,
+          0.199,
+          0.457,
+          curved,
+        ).rotation.x = 0.23;
+        box(
+          body,
+          0x9da6ab,
+          side * 0.144,
+          0.563,
+          0.58,
+          0.05,
+          0.352,
+          0.057,
+        ).rotation.x = -0.24;
+      }
+    } else {
+      oval(g, gloss(c), 0, 0.683, 0.602, 0.482, 0.662, 0.189);
+      for (let j = 0; j < 5; j++)
+        box(
+          body,
+          dark,
+          0,
+          0.656 + j * 0.023,
+          0.701,
+          0.148 - j * 0.012,
+          0.009,
+          0.021,
+        );
+    }
+    oval(body, 0xfff0cb, 0, 1.04, 0.722, 0.303, 0.196, 0.112);
+    oval(body, white, 0, 1.051, 0.769, 0.165, 0.119, 0.036);
     oval(body, c, 0, 0.61, 0.72, 0.22, 0.13, 0.62);
     box(body, steel, 0.24, 0.37, -0.42, 0.105, 0.13, 0.74).rotation.x = 0.1;
     for (let s of [-1, 1]) {
@@ -187,9 +277,53 @@ function vehicle(bike: boolean, auto: boolean, r: ReturnType<typeof record>) {
     let w = auto ? 1.36 : 1.79,
       l = auto ? 2.55 : 3.95;
     if (!auto) {
-      box(body, c, 0, 0, 0, 1, 1, 1, bonnet);
-      box(body, 0x2f4451, 0, 0, 0, 1, 1, 1, cabin);
-      box(body, c, 0, 1.486, -0.209, 1.363, 0.072, 1.143, curved);
+      const shape = pick([1, 0.91, 1.025]);
+      box(g, gloss(c), 0, 0, 0, 1, 1, 1, bonnet);
+      for (let side of [-1, 1]) {
+        for (let j of [-1.21, -0.16, 1.01])
+          box(body, 0x202a33, side * 0.902, 0.649, j, 0.013, 0.554, 0.012);
+        for (let j of [-0.77, 0.369])
+          box(body, 0xb5c0c2, side * 0.9, 0.842, j, 0.024, 0.027, 0.173);
+        for (let i = 0; i < 2; i++)
+          box(
+            body,
+            steel,
+            side * 0.887,
+            0.398 + i * 0.041,
+            0,
+            0.029,
+            0.019,
+            2.06,
+          );
+        box(
+          body,
+          0x263138,
+          side * 0.75,
+          1.209,
+          0.785,
+          0.052,
+          0.674,
+          0.046,
+        ).rotation.x = -1.047;
+      }
+      box(body, c, 0, 0.86, -1.886, 1.54, 0.128, 0.218, curved);
+      box(body, dark, 0, 0.665, 1.964, 1.279, 0.123, 0.055, curved);
+      box(body, white, 0, 0.441, 1.999, 0.489, 0.109, 0.033);
+      box(body, c, 0, 0.898, -1.588, 1.61, 0.208, 0.532, curved);
+      box(body, 0x24313a, 0, 1.08, -1.392, 1.387, 0.088, 0.504).rotation.x =
+        0.57;
+      box(g, carGlass, 0, 0.91 * (1 - shape), 0, 1, shape, 1, cabin);
+      box(
+        body,
+        c,
+        0,
+        0.91 + 0.576 * shape,
+        -0.209,
+        1.363,
+        0.072,
+        1.143,
+        curved,
+      );
       for (let side of [-1, 1]) {
         box(body, c, side * 0.785, 1.195, -0.2, 0.06, 0.488, 0.085);
         box(body, c, side * 0.77, 1.171, 0.79, 0.078, 0.735, 0.077).rotation.x =
@@ -437,7 +571,12 @@ export function update(dt: number, t: number, level: number) {
       if (v.z > 64 || v.z < -185) {
         scene.remove(v.g);
         v.g.traverse((m) => {
-          if (m instanceof T.Mesh) {
+          if (
+            m instanceof T.Mesh &&
+            m.material !== shadowMat &&
+            m.material !== carGlass &&
+            m.material !== lacquer.get(m.material.color?.getHex())
+          ) {
             if (m.material.map) {
               m.material.map.dispose();
               m.material.dispose();
