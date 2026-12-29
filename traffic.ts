@@ -23,7 +23,7 @@ const colors = [
   0x3e8a78,
   0x924d76,
 ];
-function person(g: T.Group, seat: boolean, helmet: boolean) {
+function person(g: T.Group, seat: boolean, helmet: boolean, phone = false) {
   let skin = pick([0x934f30, 0xc78055, 0xad6744]),
     shirt = pick(colors),
     legs = [];
@@ -40,6 +40,23 @@ function person(g: T.Group, seat: boolean, helmet: boolean) {
     for (let s of [-1, 1])
       oval(g, dark, s * 0.057, 0.743, 0.122, 0.024, 0.016, 0.018);
   for (let s of [-1, 1]) {
+    if (!helmet) {
+      oval(g, skin, s * 0.127, 0.71, 0, 0.047, 0.081, 0.046);
+      box(g, 0x45271f, s * 0.051, 0.767, 0.121, 0.052, 0.009, 0.012);
+      oval(g, 0x703f32, 0, 0.657, 0.119, 0.069, 0.012, 0.015);
+    } else {
+      box(
+        g,
+        0x819cad,
+        s * 0.082,
+        0.791,
+        0.189,
+        0.061,
+        0.014,
+        0.008,
+      ).rotation.z = 0.18;
+      oval(g, steel, s * 0.181, 0.726, -0.012, 0.025, 0.054, 0.054);
+    }
     let leg = group(g, 0.115 * s, 0, 0);
     legs.push(leg);
     box(
@@ -72,6 +89,24 @@ function person(g: T.Group, seat: boolean, helmet: boolean) {
       0.13,
       0.29,
     );
+    if (phone && s === 1) {
+      oval(g, shirt, 0.278, 0.32, 0.025, 0.16, 0.34, 0.15).rotation.z = 0.45;
+      oval(g, skin, 0.292, 0.458, 0.079, 0.102, 0.431, 0.107).rotation.z = 0.29;
+      oval(g, skin, 0.25, 0.652, 0.085, 0.096, 0.139, 0.089);
+      box(g, dark, 0.219, 0.717, 0.06, 0.045, 0.215, 0.117);
+      box(g, 0x42bbff, 0.244, 0.728, 0.06, 0.009, 0.166, 0.093);
+      continue;
+    }
+    oval(
+      g,
+      skin,
+      s * 0.24,
+      seat ? 0.213 : -0.12,
+      seat ? 0.497 : 0,
+      0.11,
+      0.117,
+      0.119,
+    );
     oval(
       g,
       shirt,
@@ -96,6 +131,14 @@ function person(g: T.Group, seat: boolean, helmet: boolean) {
   if (!seat) {
     box(g, dark, 0, 0.29, -0.195, 0.36, 0.49, 0.2);
     box(g, 0x926049, 0, 0.25, -0.31, 0.26, 0.19, 0.05);
+  }
+  if (!seat) {
+    for (let leg of legs) {
+      g.remove(leg);
+      batch(leg);
+    }
+    batch(g);
+    g.add(...legs);
   }
   return legs;
 }
@@ -175,6 +218,7 @@ function vehicle(bike: boolean, auto: boolean, r: ReturnType<typeof record>) {
         group(body, 0, 0.85, 0.035 - j * 0.394),
         true,
         j === 0 ? !r.has(0) : j > 1 || !r.has(1),
+        j === 0 && r.has(9),
       );
   } else {
     let w = auto ? 1.36 : 1.79,

@@ -19,3 +19,4 @@ credentials*
 secrets*
 playwright-report/
 test-results/
+.vercel

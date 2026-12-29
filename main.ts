@@ -83,7 +83,7 @@ function draw() {
     return;
   }
   if (page === "home") {
-    ui.innerHTML = `<div class="shade"><section class="hero"><small>ಬೆಂಗಳೂರು &nbsp; / &nbsp; BASAVANAGUDI &nbsp; • &nbsp; 560019</small><h1>BEAT <em>560</em></h1><h2>Bengaluru Traffic Police Simulator</h2><p>Serve. Observe. Enforce.</p>${btn("guide", "Start shift  →", "gold")} ${btn("settings", "Settings")}</section><div class="foot">FICTIONAL SIMULATION &nbsp; / &nbsp; Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a></div></div>`;
+    ui.innerHTML = `<div class="shade"><section class="hero"><small>ಬೆಂಗಳೂರು &nbsp; / &nbsp; BASAVANAGUDI &nbsp; • &nbsp; 560019</small><h1>BEAT <em>560</em></h1><h2>Bengaluru Traffic Police Simulator</h2><p>Serve. Observe. Enforce.</p>${btn("guide", "Start shift  →", "gold")} ${btn("settings", "Settings")}</section><div class="foot">FICTIONAL SIMULATION &nbsp; / &nbsp; Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> · <a href="/map-data.json" download>ODbL data</a></div></div>`;
     return;
   }
   if (page === "settings") {
@@ -94,7 +94,7 @@ function draw() {
   }
   if (page === "guide") {
     ui.innerHTML = modal(
-      `<small>Bull Temple Road / 05 min</small><h2>Checkpoint briefing</h2><p>Drag to look. Scroll to focus. Click an approaching two-wheeler in the kerb lane or press <b>Space</b> to target the nearest eligible rider. Signal STOP before they pass.</p><p>Look for helmets, passengers and a front plate. Request each record, compare the plate to the RC and mark your findings. Check history separately.</p><p>Accuracy earns points. Repeated clean stops cost trust. Esc pauses.</p>${manual}<hr>${btn("start", "Go on duty", "gold")} ${btn("home", "Back")}`,
+      `<small>Bull Temple Road / 05 min</small><h2>Checkpoint briefing</h2><p>Drag to look. Scroll to focus. Click an approaching two-wheeler in the kerb lane or press <b>Space</b> to target the nearest eligible rider. Signal STOP before they pass.</p><p>Check helmets, passengers, phone use and the front plate. Request each record, compare the plate to the RC and mark your findings. Check history separately.</p><p>Accuracy earns points. Repeated clean stops cost trust. Esc pauses.</p>${manual}<hr>${btn("start", "Go on duty", "gold")} ${btn("home", "Back")}`,
     );
     return;
   }
@@ -107,12 +107,15 @@ function draw() {
     return;
   }
   if (page === "inspect" && r) {
-    const card = tab < 0 ? "Select a record to request it." : r.cards[tab];
+    const card =
+      tab < 0
+        ? "Select a record to request it."
+        : r.cards[tab] + (tab === 6 ? " · " + r.history : "");
     ui.innerHTML = `<article class="terminal"><small>BEAT 560 / FIELD UNIT &nbsp; <span id="time">${clock()}</span></small><h2>Roadside check · ${seen.size}/7</h2><div class="card">“${tab < 0 ? r.intro : tab === 3 && r.has(5) ? "I left the RC at home." : tab === 4 && r.has(6) ? "I missed the renewal date." : tab === 6 && r.pending ? "Can I clear those now?" : "Here you go, officer."}”</div>
 ${r.bribe && !ethics ? '“Could I pay you directly to forget this?”<div class="row">' + btn("report", "Reject & report", "gold") + btn("accept", "Accept") + "</div>" : ethics}
 <div class="row">${docs.map((d, i) => btn("d" + i, (seen.has(i) ? "✓ " : "") + d, tab === i ? "on" : "")).join("")}</div>
 <div class="card"><small>${docs[tab] || "Records"} · SIM ONLY</small><br>${paid && tab === 6 ? "Balance cleared" : card}${tab === 6 && r.pending && !paid ? "<br>" + btn("pay", "Simulate payment", "gold") : ""}</div>${receipt}
-<small>Mark findings · ${[...flags].reduce((a, i) => a + rules[i][1], 0)} credits</small><div class="row">${rules.map(([n], i) => btn("f" + i, n, flags.has(i) ? "on" : "", i >= 4 && !seen.has([1, 3, 4, 5, 3][i - 4]))).join("")}</div>
+<small>Mark findings · ${[...flags].reduce((a, i) => a + rules[i][1], 0)} credits</small><div class="row">${rules.map(([n], i) => btn("f" + i, n, flags.has(i) ? "on" : "", i >= 4 && i < 9 && !seen.has([1, 3, 4, 5, 3][i - 4]))).join("")}</div>
 ${seen.has(3) && seen.has(2) ? (checked ? "<b>" + (r.has(8) ? "Supervisor confirms mismatch · hold authorized" : r.has(5) ? "RC unavailable · refer to supervisor" : "No hold authorized") + "</b>" : btn("verify", "Request verification")) : ""}
 ${manual}<div class="row">${["Release", "Warn", "Challan", "Refer", "Impound"].map((a) => btn(a, a, a === "Challan" ? "gold" : "", a === "Impound" && !(checked && r.has(8)))).join("")}</div></article>`;
     return;
@@ -296,6 +299,9 @@ onkeydown = (e) => {
       : select(traffic.filter(eligible).sort((a, b) => b.z - a.z)[0]);
   }
 };
+const cue = document.createElement("div");
+cue.id = "cue";
+document.body.append(cue);
 let drag = false,
   moved = 0;
 canvas.onpointerdown = (e) => {
@@ -353,7 +359,10 @@ function frame(now: number) {
   let real = (now - last) / 1000,
     dt = Math.min(0.12, real);
   last = now;
-  if (paused) return;
+  if (paused) {
+    cue.hidden = true;
+    return;
+  }
   elapsed += dt;
   update(dt, elapsed, left < 230 ? 1 : 0);
   let live = ["observe", "inspect", "review"].includes(page);
@@ -408,6 +417,23 @@ function frame(now: number) {
   camera.fov += ((zoom && !selected ? 32 : 58) - camera.fov) * dt * 9;
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
+  let closest =
+    page === "observe" && !selected
+      ? traffic.filter(eligible).sort((a, b) => b.z - a.z)[0]
+      : undefined;
+  cue.hidden = true;
+  if (closest) {
+    let pt = project(closest);
+    if (pt.z < 1 && Math.abs(pt.x) < 0.98) {
+      cue.hidden = false;
+      cue.style.left = (1 + pt.x) * 50 + "%";
+      cue.style.top =
+        ((1 - pt.y) * innerHeight) / 2 -
+        (innerHeight * 1.02) / camera.position.distanceTo(closest.g.position) -
+        15 +
+        "px";
+    }
+  }
   let mark = document.getElementById("mark");
   if (mark && selected) {
     let a = project(selected);

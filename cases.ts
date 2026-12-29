@@ -9,6 +9,7 @@ export const rules = [
   ["Insurance expired", 350],
   ["PUC expired", 100],
   ["RC mismatch", 0],
+  ["Phone in use", 250],
 ] as const;
 export const docs = [
   "Identity",
@@ -22,7 +23,7 @@ export const docs = [
 export function record(level: number) {
   let issues: number[] = [];
   if (Math.random() < 0.42) {
-    issues.push(pick([0, 0, 1, 2, 3, 4, 5, 6, 7, 8]));
+    issues.push(pick([0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]));
     if (level && Math.random() < 0.55) issues.push(pick([0, 2, 4, 6, 7]));
   }
   issues = [...new Set(issues)];
@@ -54,11 +55,19 @@ export function record(level: number) {
     bribe,
     has,
     passengers: has(2) ? 2 : has(1) || Math.random() < 0.16 ? 1 : 0,
+    history: pick([
+      "No prior warnings",
+      "Previous parking warning · closed",
+      "Prior PUC check · resolved",
+    ]),
     intro: pick([
       "Namaskara! (Hello!) Is everything okay?",
       "I have an exam soon. Can we be quick?",
       "I’m on my way to work, officer.",
       "My delivery can wait. What do you need?",
+      "Can you explain the check? This is my first stop.",
+      "My documents are on my phone. One moment.",
+      "Sari, officer. (All right, officer.)",
     ]),
     cards: [
       name + " · Age " + (19 + Math.floor(Math.random() * 33)) + " · " + id,

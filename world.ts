@@ -400,4 +400,19 @@ for (let i = 0; i < 14; i++)
     0.75,
     leaf,
   );
+// Combine road segments without losing the asphalt UVs.
+city.updateMatrixWorld(true);
+const panels: T.Mesh[] = [];
+city.traverse((m) => {
+  if (m instanceof T.Mesh && m.material === asphalt) panels.push(m);
+});
+let surface = new T.Mesh(
+  mergeGeometries(
+    panels.map((m) => m.geometry.clone().applyMatrix4(m.matrixWorld)),
+  ),
+  asphalt,
+);
+panels.forEach((m) => m.removeFromParent());
+surface.receiveShadow = true;
+scene.add(surface);
 batch(city);

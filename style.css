@@ -216,3 +216,33 @@ meter {
     max-width: 300px;
   }
 }
+#cue {
+  position: fixed;
+  pointer-events: none;
+  width: 14px;
+  height: 14px;
+  border-right: 4px solid #ffca58;
+  border-bottom: 4px solid #ffca58;
+  transform: translateX(-50%) rotate(45deg);
+  filter: drop-shadow(0 1px 3px #031827);
+}
+canvas {
+  touch-action: none;
+}
+@media (max-height: 760px) {
+  .terminal {
+    padding: 13px;
+    font-size: 13px;
+  }
+  .terminal .row,
+  .terminal .card {
+    margin: 6px 0;
+  }
+  .terminal button {
+    padding: 6px 9px;
+  }
+  .terminal h2 {
+    margin-bottom: 5px;
+    font-size: 19px;
+  }
+}
